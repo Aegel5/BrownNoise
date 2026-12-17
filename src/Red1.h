@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Rand.h"
+
 class Red1 {
     float prev = (v_max + v_min)/2;
     static constexpr float v_min = -0.5f;   // Укажите ваши границы

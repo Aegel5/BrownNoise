@@ -1,0 +1,7 @@
+﻿Diagnostics:
+  UnusedIncludes: None
+
+Completion:
+  HeaderInsertion: Never  
+  ArgumentLists: None
+  

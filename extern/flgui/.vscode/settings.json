@@ -1,0 +1,8 @@
+{
+    "cmake.copyCompileCommands": "${workspaceFolder}/compile_commands.json",
+	    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.patterns": {
+        "*.cpp": "${capture}.h"
+    },
+    "cmake.sourceDirectory": "D:/avl/dev2/flyttmanager/extern/flgui/examples/sdl3_renderer",
+}

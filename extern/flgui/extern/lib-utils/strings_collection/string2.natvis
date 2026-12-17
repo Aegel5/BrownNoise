@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AutoVisualizer xmlns="http://microsoft.com">
+  <Type Name="string2">
+    <DisplayString>{data(),s8}</DisplayString>
+  </Type>
+</AutoVisualizer>

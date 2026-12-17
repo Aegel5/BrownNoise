@@ -1,0 +1,15 @@
+**/.vs
+
+.conan_home*
+
+bin
+
+.cache
+
+build_*
+
+compile_commands.json
+
+CMakeUserPresets.json
+
+3rdparty

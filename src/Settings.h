@@ -1,16 +1,9 @@
-﻿enum SoundType {
-    SND_Voss,
-    SND_BrownStandart,
-    SND_PinkStandart,
-    SND_BrownRibbon
-};
-inline const char* SoundTypeName(SoundType t) {
-    if (t == SND_Voss) return "SND_Voss";
-    if (t == SND_BrownStandart) return "SND_BrownStandart";
-    if (t == SND_PinkStandart) return "SND_PinkStandart";
-    if (t == SND_BrownRibbon) return "SND_BrownRibbon";
-    return "ERR";
-}
+﻿#pragma once
+
+#include "sound_type.h"
+#include "flgui/extern/lib-utils/get_exe_dir.h"
+
+#include <filesystem>
 
 struct _Settings {
     float volume = 0.05;
@@ -27,18 +20,20 @@ namespace nlohmann {
 
 namespace Settings {
 
+    namespace fs = std::filesystem;
+
     inline _Settings data;
     inline float init_vol = 0;
 
     inline void Save() {
-        fs::path path = getExeDirectory() / "BrownNoise.json";
+        fs::path path = fs::path(get_exe_dir()) / "BrownNoise.json";
         std::ofstream outp(path, std::ios::binary);
         json js = data;
         outp << std::setw(2) << js << std::endl;
     }
 
     inline void Load() {
-        fs::path path = getExeDirectory() / "BrownNoise.json";
+        fs::path path = fs::path(get_exe_dir()) / "BrownNoise.json";
         if (!std::filesystem::is_regular_file(path)) {
             return;
         }

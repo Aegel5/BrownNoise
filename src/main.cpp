@@ -1,120 +1,122 @@
-﻿#include <iostream>
-#include <map>
-#include <random>
-#include <cstdint>
-#include <vector>
-#include <memory>
-#include <cmath>
-#include <numbers>
-#include <filesystem>
-#include <fstream>
-#include <format>
-#include <future>
-#include <charconv> // std::from_chars для float
+﻿#include "flgui/flgui/_fl_base.h"
+#include "flgui/flgui/widgets.h"
+#include "sound_type.h"
 
-namespace fs = std::filesystem;
+#ifdef _WIN32
+#pragma comment(linker, "/SUBSYSTEM:windows /ENTRY:mainCRTStartup")
+#endif
+
+#ifdef FL_EXAMPLE_USE_SDL3
+#include "flgui/backends/combo_sdl3_flcanvas.h"
+using T_BK = flgui::SDL3_Flcanvas_Backend;
+#else
+#include "flgui/backends/combo_win_flcanvas.h"
+using T_BK = flgui::Win_FlCanvas_Backend;
+#endif
+
+#include <charconv>  // std::from_chars для float
+#include <cmath>
+#include <cstdint>
+
+#include <format>
+#include <fstream>
+#include <future>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <random>
+#include <vector>
 
 #include <simple_enum/simple_enum.hpp>
 
 #include "json.hpp"
 using json = nlohmann::json;
 
-#include "GetDir.h"
-#include "Settings.h"
-#include "Rand.h"
 #include "Player.h"
+#include "Rand.h"
+#include "Settings.h"
 
-#include "imgui.h"
-#include "backends_layer.h"
+// #include "extern/"
 
 Player player;
 
-static void Draw() {
-	if (ImGui::BeginCombo("Mode", SoundTypeName(Settings::data.last_mode))) {
-		for (auto type : { SND_Voss, SND_BrownStandart, SND_PinkStandart, SND_BrownRibbon }) {
-			if (ImGui::Selectable(SoundTypeName(type), Settings::data.last_mode == type)) {
-				if (Settings::data.last_mode != type) {
-					Settings::data.last_mode = type;
-					Settings::Save();
-					player.SetMode(type);
-				}
-			}
-		}
-		ImGui::EndCombo();
-	}
+class MainWindow : public flgui::BaseWnd {
+    flgui::NumSliderStatic<float, 0.0f, 2.0f> slider;
 
-	if (ImGui::SliderFloat("Volume", &Settings::data.volume, 0, 2)) {
-		Settings::Save();
-		player.set_volume(Settings::data.volume);
-	}
-	if (ImGui::Button("Restore")) {
-		Settings::data.volume = Settings::init_vol;
-		Settings::Save();
-		player.set_volume(Settings::data.volume);
-	}
-	if (player.IsUnderflow()) {
-		ImGui::Text("deflow");
-	}
-}
+   public:
+    void on_create() override { set_fullscreen_no_decor(); }
+    void draw() override {
+        using namespace flgui;
+        flgui::text_format("Current: {}", SoundTypeName(Settings::data.last_mode));
+        auto btn = [&](auto type) {
+            if (button(SoundTypeName(type))) {
+                if (Settings::data.last_mode != type) {
+                    Settings::data.last_mode = type;
+                    Settings::Save();
+                    player.SetMode(type);
+                }
+            }
+        };
+        btn(SND_Voss);
+        btn(SND_BrownStandart);
+        btn(SND_PinkStandart);
+        btn(SND_BrownRibbon);
+        if (slider.draw(Settings::data.volume)) {
+            Settings::Save();
+            player.set_volume(Settings::data.volume);
+        }
+        if (player.IsUnderflow()) {
+            flgui::text("deflow");
+        }
+    }
+};
 
+int main() {
+    setlocale(LC_ALL, "en_US.utf8");
+    std::locale::global(std::locale("en_US.utf8"));
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
-{
-    setlocale(LC_ALL, ".utf8");
+    // create context in global section
+    auto _ctx_guard = flgui::ctx_create_global_scoped();
+
+    // create backend data on stack
+    T_BK backend{};
+    backend.setup_as_current();
 
     Settings::Load();
-	player.set_volume(Settings::data.volume);
-	player.SetMode(Settings::data.last_mode);
-	player.start();
+    player.set_volume(Settings::data.volume);
+    player.SetMode(Settings::data.last_mode);
+    player.start();
 
-	if (!ImBackends::Init(L"Window", 600, 300))	return 1;
-	//if (!ImBackends::InitDisableMainViewport())	return 1;
+    // load font
+    {
+#ifdef _WIN32
+        auto* font = flgui::font_create_add_to_manager(flgui::FontSource{"C:/Windows/Fonts/segoeui.ttf", 24});
+        auto emoji_face = flgui::font_face_create_shared(flgui::FontSource{"C:/Windows/Fonts/seguiemj.ttf", 20});
+        font->bk_append_face(emoji_face);
+#else
+        auto* font = flgui::font_create_add_to_manager(flgui::FontSource{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 24});
+#endif
+        if (!font) {
+            // add embeded
+        }
+        if (!font) {
+            return 1;
+        }
+    }
 
-	{
-		ImGuiIO& io = ImGui::GetIO(); (void)io;
-		io.ConfigInputTextCursorBlink = false;
-		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
-		ImGuiStyle& style = ImGui::GetStyle();
-		style.ScaleAllSizes(ImBackends::main_scale);        // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
-		style.FontScaleDpi = ImBackends::main_scale;        // Set initial font scale. (in docking branch: using io.ConfigDpiScaleFonts=true automatically overrides this for every window depending on the current monitor)
-		io.ConfigDpiScaleFonts = true;          // [Experimental] Automatically overwrite style.FontScaleDpi in Begin() when Monitor DPI changes. This will scale fonts but _NOT_ scale sizes/padding for now.
-		io.ConfigDpiScaleViewports = true;      // [Experimental] Scale Dear ImGui and Platform Windows when Monitor DPI changes.
-	}
+    // create viewport & main window
+    {
+        if (!flgui::vp_create_add_to_manager("Brown noise", 600, 400))
+            return 1;
+        if (!flgui::wnd_create_new<MainWindow>())
+            return 1;
+    }
 
-	// Setup Platform/Renderer backends
-	ImBackends::InitRenders();
+    backend.bk_add_timer(200, [&]() { player.step(); });
 
-
-	ImBackends::CreateTimer([&]() {
-		player.step();
-		}, 200);
-
-	while (ImBackends::WaitNewFrame()) {
-
-		ImBackends::NewFrame();
-
-		ImGuiViewport* viewport = ImGui::GetMainViewport();
-		ImGui::SetNextWindowPos(viewport->Pos);
-		ImGui::SetNextWindowSize(viewport->Size);
-		ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoDecoration |
-			ImGuiWindowFlags_NoMove |
-			ImGuiWindowFlags_NoResize |
-			ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings;
-		//ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoCollapse;
-		static bool open = true;
-		if (ImGui::Begin("Hello, world!", &open, window_flags)) {
-			Draw();
-			ImGui::End();
-		}
-		if (!open) break;
-
-		ImBackends::RenderVSync();
-
-	}
-
-	ImBackends::Cleanup();
-
+    // start cycle
+    flgui::backend_main_cycle();
 
     return 0;
 }
-

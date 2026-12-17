@@ -1,0 +1,12 @@
+﻿Language: Cpp
+BasedOnStyle: Chromium
+ColumnLimit: 130 # Увеличит максимальную длину строки до 120 символов
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+
+
+
+

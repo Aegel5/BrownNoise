@@ -1,3 +1,5 @@
+#pragma once
+
 #include "miniaudio.h"
 #include <vector>
 #include <atomic>
@@ -5,6 +7,8 @@
 #include "Voss.h"
 #include "Analizer.h"
 #include "SinGenerate.h"
+
+#include "sound_type.h"
 
 class Player {
     SoundType sound_mode{ SND_Voss };
