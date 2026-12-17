@@ -40,6 +40,7 @@ using json = nlohmann::json;
 // #include "extern/"
 
 Player player;
+bool save_request = false;
 
 class MainWindow : public flgui::BaseWnd {
     flgui::NumSliderStatic<float, 0.0f, 2.0f> slider;
@@ -63,7 +64,7 @@ class MainWindow : public flgui::BaseWnd {
         btn(SND_PinkStandart);
         btn(SND_BrownRibbon);
         if (slider.draw(Settings::data.volume)) {
-            Settings::Save();
+            save_request = true;
             player.set_volume(Settings::data.volume);
         }
         if (player.IsUnderflow()) {
@@ -114,6 +115,12 @@ int main() {
     }
 
     backend.bk_add_timer(200, [&]() { player.step(); });
+    backend.bk_add_timer(1000, [&]() { 
+        if(save_request){
+            save_request = false;
+            Settings::Save();
+        }
+    });
 
     // start cycle
     flgui::backend_main_cycle();

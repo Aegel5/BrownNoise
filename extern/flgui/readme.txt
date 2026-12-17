@@ -56,8 +56,9 @@ class MainWindow : public flgui::BaseWnd {
     }
 };
 
-// ... initialize context, backend, viewport, font ...
+// ... initialize context, backend, font ...
 
+flgui::vp_create_add_to_manager("FlyttGui Example", 600, 400);
 flgui::wnd_create_new<MainWindow>();
 flgui::backend_main_cycle();
 ```
@@ -74,15 +75,6 @@ FlyttGui is designed to be dropped directly into your existing codebase with zer
 	• SSE2 & SSSE3 support enabled (<emmintrin.h>, <tmmintrin.h>):
 		• MSVC: Enabled out of the box on x64 (pass /arch:SSE2 when targeting 32-bit x86).
 		• GCC / Clang: Pass -mssse3 (which implies SSE2).
-
----
-
-## 🎯 Ideal Use Cases
-
-* **System & Developer Tools:** File managers, archivers, profilers, log viewers, installers, and configurators.
-* **Game Engines & Editors & Settings & Game Menu:** Lightweight in-game debug overlays or standalone level/asset tools with predictable frame budgets.
-* **Web Development (via SDL3):** Compile to WebAssembly (Emscripten) using the **SDL3** backend to run native C++ desktop-grade UIs directly in the browser without HTML/CSS/JS bloat.
-* **Embedded / Low-Spec Environments:** Machines without dedicated GPUs, virtual machines, or remote desktop sessions using software rendering.
 
 ---
 
