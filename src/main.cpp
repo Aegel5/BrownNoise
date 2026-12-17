@@ -67,6 +67,11 @@ class MainWindow : public flgui::BaseWnd {
             save_request = true;
             player.set_volume(Settings::data.volume);
         }
+        if (flgui::button("Restore")) {
+            Settings::data.volume = Settings::init_vol;
+            Settings::Save();
+            player.set_volume(Settings::data.volume);
+        }        
         if (player.IsUnderflow()) {
             flgui::text("deflow");
         }
