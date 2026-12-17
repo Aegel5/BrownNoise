@@ -24,6 +24,7 @@ target_sources(${target_name}  PRIVATE ${TARGET_SOURCES})
 target_include_directories(${target_name} PRIVATE "extern")
 file(GLOB_RECURSE lib_src "extern/flgui/flgui/*.cpp")    
 target_sources (${target_name} PRIVATE ${lib_src})  
+target_sources (${target_name} PRIVATE "extern/miniaudio/miniaudio.cpp")  
 
 target_sources(${target_name} PRIVATE "extern/flgui/backends/render_flcanvas.cpp")
 if(LINUX)

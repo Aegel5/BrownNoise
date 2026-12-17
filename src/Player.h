@@ -1,6 +1,6 @@
 #pragma once
 
-#include "miniaudio.h"
+#include "../extern/miniaudio/miniaudio.h"
 #include <vector>
 #include <atomic>
 #include "Red1.h"
