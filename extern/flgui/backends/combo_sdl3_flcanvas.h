@@ -31,7 +31,7 @@ class SDL3_FlCanvas_Viewport : public Render_FlCanvas_Viewport<Window_SDL3_Viewp
 
 class SDL3_Flcanvas_Backend : public Render_FlCanvas_Backend<Window_SDL3_Backend> {
    public:
-    bool init() {
+    bool bk_init() override {
         
         // Разрешить сон экрана (по умолчанию "0" — блокирует)
         SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");

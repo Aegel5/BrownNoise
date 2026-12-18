@@ -77,4 +77,7 @@ void ViewportBase::center_vp_on_main_monitor() {
 //         }
 //     }
 // }
+void BackendBase::setup_as_current() {
+    get_ctx()->_backend_impl = this;
+}
 }  // namespace flgui

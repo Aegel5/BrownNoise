@@ -217,6 +217,15 @@ inline auto& get_vp_list() {
     return get_ctx()->get_viewport_list();
 }
 
+inline ViewportBase* get_current_viewport(){
+    return get_ctx()->_cur_vp;
+}
+
+template <class T>
+inline T* get_current_viewport_cast(){
+    return get_ctx()->_cur_vp->cast<T>;
+}
+
 template <class T>
 T* get_backend_cast() {
     return get_ctx()->_backend_impl->cast<T>();

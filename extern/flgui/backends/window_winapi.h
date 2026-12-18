@@ -23,14 +23,7 @@ Event process_winapi_event();
 class Window_Winapi_Backend : public BackendBase {
     TimerHost timer_host;
 
-   public:
-    void setup_as_current() {
-        get_ctx()->_backend_impl = this;
-        // flgui::set_ctx(&ctx_lib);
-    }
-    bool init() { return true; }    
-
-    virtual void bk_enable_dpi_awareness() {
+    void enable_dpi_awareness() {
         HMODULE user32 = GetModuleHandleW(L"user32.dll");
         if (!user32) {
             return;
@@ -44,7 +37,13 @@ class Window_Winapi_Backend : public BackendBase {
                 fn(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
             }
         }
-    }
+    }    
+
+   public:
+    bool bk_init() override { 
+        enable_dpi_awareness();
+        return true; 
+    }    
 
     virtual std::string bk_clipboard_get();
     virtual void bk_clipboard_set(std::string_view) {}

@@ -87,6 +87,8 @@ int main() {
 
     // create backend data on stack
     T_BK backend{};
+    if (!backend.bk_init())
+        return 1;    
     backend.setup_as_current();
 
     Settings::Load();

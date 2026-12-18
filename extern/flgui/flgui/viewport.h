@@ -182,7 +182,11 @@ class BackendBase {
     virtual ~BackendBase() = default;
     virtual VecI bk_get_main_monitor_working_size() { return {}; }
     virtual void bk_add_timer(int pedirod_ms, std::move_only_function<void()> f) {}
-    virtual void bk_enable_dpi_awareness() {}
+    //virtual void bk_enable_dpi_awareness() {}
+    virtual bool bk_init() {return true;}
+    // ---------
+    void setup_as_current();
+
     template <class T>
     T* cast() {
         return static_cast<T*>(this);

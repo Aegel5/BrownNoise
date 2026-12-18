@@ -43,7 +43,6 @@ class Window_SDL3_Backend : public BackendBase {
     Timers timers;
     Vp_WinId_Map vp_map;
 
-    void setup_as_current() { get_ctx()->_backend_impl = this; }
     void set_cursor(SDL_SystemCursor curs);
     ~Window_SDL3_Backend() { clear_cursor(); }
 
@@ -67,7 +66,7 @@ class Window_SDL3_Backend : public BackendBase {
 
         set_cursor(sdl_type);
     }
-    virtual VecI bk_get_main_monitor_working_size() override{
+    virtual VecI bk_get_main_monitor_working_size() override {
         SDL_DisplayID primary = SDL_GetPrimaryDisplay();
         if (primary == 0) {
             return {};
@@ -79,6 +78,15 @@ class Window_SDL3_Backend : public BackendBase {
         }
 
         return VecI{usable_bounds.w, usable_bounds.h};
+    }
+    std::string bk_clipboard_get() override {
+        auto* data = SDL_GetClipboardText();
+        std::string s;
+        if (data) {
+            s = data;
+            SDL_free(data);
+        }
+        return s;
     }
 };
 
