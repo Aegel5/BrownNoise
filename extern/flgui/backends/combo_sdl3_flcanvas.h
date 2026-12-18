@@ -13,11 +13,11 @@ class SDL3_FlCanvas_Viewport : public Render_FlCanvas_Viewport<Window_SDL3_Viewp
     virtual void bk_end_frame() override { SDL_UpdateWindowSurface(window); }
     virtual void bk_start_frame() override {
         auto* surface = SDL_GetWindowSurface(window);
-        int width = surface->w;
-        int height = surface->h;
-        int stride = surface->pitch / 4;  // Длина строки в БАЙТАХ (не в пикселях!)
+        int surf_w = surface->w;
+        int surf_h = surface->h;
+        int surf_stride = surface->pitch / 4;  // Длина строки в БАЙТАХ (не в пикселях!)
 
-        if (canvas.data() == surface->pixels) {
+        if (canvas.data() == surface->pixels && surf_w == canvas.get_width() && surf_h == canvas.get_height()) {
             return;
         }
         // if(canvas.get_width() == width && canvas.get_height() == height){
@@ -25,7 +25,7 @@ class SDL3_FlCanvas_Viewport : public Render_FlCanvas_Viewport<Window_SDL3_Viewp
         // }
 
         uint8_t* buffer = static_cast<uint8_t*>(surface->pixels);
-        canvas.recreate_from_exist(buffer, width, height, stride);
+        canvas.recreate_from_exist(buffer, surf_w, surf_h, surf_stride);
     }
 };
 

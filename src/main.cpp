@@ -49,8 +49,12 @@ class MainWindow : public flgui::BaseWnd {
     void on_create() override { set_fullscreen_no_decor(); }
     void draw() override {
         using namespace flgui;
-        flgui::text_format("Current: {}", SoundTypeName(Settings::data.last_mode));
+        //flgui::text_format("Current: {}", SoundTypeName(Settings::data.last_mode));
         auto btn = [&](auto type) {
+            flgui::ColorPop pop (flgui::ClButtonBg);
+            if(Settings::data.last_mode == type){
+                pop.setup(Color::from_argb32(0xff6496cc));
+            }
             if (button(SoundTypeName(type))) {
                 if (Settings::data.last_mode != type) {
                     Settings::data.last_mode = type;
