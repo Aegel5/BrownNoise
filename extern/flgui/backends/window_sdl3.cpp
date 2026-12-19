@@ -4,9 +4,41 @@
 #include "window_sdl3.h"
 
 namespace flgui {
-ViewportBase* vp_from_wind_id(SDL_WindowID id) {
+static ViewportBase* vp_from_wind_id(SDL_WindowID id) {
     return get_backend_cast<Window_SDL3_Backend>()->vp_map.get(id);
 }
+static VecF get_mouse_pos(const SDL_Event& event) noexcept {
+    SDL_WindowID win_id = 0;
+    VecF raw_pos{};
+
+    switch (event.type) {
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            win_id = event.button.windowID;
+            raw_pos = {event.button.x, event.button.y};
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            win_id = event.motion.windowID;
+            raw_pos = {event.motion.x, event.motion.y};
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            win_id = event.wheel.windowID;
+            raw_pos = {event.wheel.mouse_x, event.wheel.mouse_y};
+            break;
+        default:
+            return {};
+    }
+
+    if (SDL_Window* window = SDL_GetWindowFromID(win_id)) {
+        const float scale = SDL_GetWindowDisplayScale(window);
+        if (scale > 0.0f) {
+            return {raw_pos.x * scale, raw_pos.y * scale};
+        }
+    }
+
+    return raw_pos;
+}
+
 void process_sdl3_event(SDL_Event& event) {
     auto convert_mouse = [](int i) {
         switch (i) {
@@ -64,17 +96,14 @@ void process_sdl3_event(SDL_Event& event) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
             if (auto* vp = vp_from_wind_id(event.button.windowID)) {
-                // use density?
-                //const float density = SDL_GetWindowPixelDensity(vp->window);
-                const float scale = vp->get_scale();
-                const VecF pos{event.button.x * scale, event.button.y * scale};
+                const VecF pos = get_mouse_pos(event);
                 bool is_double = false;
 
                 if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                     static VecF last_click_pos{-1000.0f, -1000.0f};
 
                     if (event.button.clicks % 2 == 0) {
-                        const float limit = 4.0f * scale;
+                        const float limit = 4.0f * vp->get_scale();
                         if (std::abs(pos.x - last_click_pos.x) <= limit && std::abs(pos.y - last_click_pos.y) <= limit) {
                             is_double = true;
                         }
@@ -95,7 +124,7 @@ void process_sdl3_event(SDL_Event& event) {
             if (auto* vp = vp_from_wind_id(event.button.windowID)) {
                 Event* ev = events.add(Event::MouseMove);
                 ev->m.viewport = vp;
-                ev->m.mouse_pos = {event.button.x, event.button.y};
+                ev->m.mouse_pos = get_mouse_pos(event);
             }
         } break;
         case SDL_EVENT_TEXT_INPUT: {
