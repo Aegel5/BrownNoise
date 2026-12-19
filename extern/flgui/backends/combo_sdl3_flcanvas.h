@@ -16,16 +16,16 @@ class SDL3_FlCanvas_Viewport : public Render_FlCanvas_Viewport<Window_SDL3_Viewp
         int surf_w = surface->w;
         int surf_h = surface->h;
         int surf_stride = surface->pitch / 4;  // Длина строки в БАЙТАХ (не в пикселях!)
+        uint32_t* surf_buff = static_cast<uint32_t*>(surface->pixels);        
+
+        assert(surface->format == SDL_PIXELFORMAT_XRGB8888 || 
+            surface->format == SDL_PIXELFORMAT_ARGB8888);        
 
         if (canvas.data() == surface->pixels && surf_w == canvas.get_width() && surf_h == canvas.get_height()) {
             return;
         }
-        // if(canvas.get_width() == width && canvas.get_height() == height){
-        //     return;
-        // }
 
-        uint8_t* buffer = static_cast<uint8_t*>(surface->pixels);
-        canvas.recreate_from_exist(buffer, surf_w, surf_h, surf_stride);
+        canvas.recreate_from_exist(surf_buff, surf_w, surf_h, surf_stride);
     }
 };
 

@@ -88,6 +88,13 @@ class Window_SDL3_Backend : public BackendBase {
         }
         return s;
     }
+    void bk_clipboard_set(std::string_view text) override {
+        // Преобразуем в std::string, чтобы гарантировать наличие '\0' в конце буфера
+        std::string temp(text);
+        if (!SDL_SetClipboardText(temp.c_str())) {
+            SDL_Log("Can't set clipboard text: %s", SDL_GetError());
+        }
+    }
 };
 
 class Window_SDL3_Viewport : public ViewportBase {

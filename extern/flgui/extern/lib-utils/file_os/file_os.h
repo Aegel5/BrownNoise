@@ -12,6 +12,12 @@
 
 namespace file_os {
 
+#ifdef _WIN32
+using TFilePath = std::string_view; // for windows we always must copy becuase we are using wchar_t api (for win7 support)
+#else
+using TFilePath = string_view_maybe_z; // optimization for linux for not copy if source - null terminated
+#endif    
+
 bool is_exists(std::string_view path, std::error_code& ec);
 bool is_exists(std::string_view path);
 
@@ -20,7 +26,9 @@ bool is_exists_exact_name(std::string_view path);
 // fix CASE, fix separators
 void fix_path_case_on_win(string256z& path);
 
-bool is_directory(std::string_view path);
+bool is_directory(TFilePath);
+
+
 
 std::error_code create_directory(std::string_view path);
 

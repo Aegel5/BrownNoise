@@ -87,7 +87,7 @@ bool is_exists(string_view path){
     return is_exists(path, ec);
 }
 
-bool is_directory(std::string_view path) {
+bool is_directory(TFilePath path) {
     if (path.empty()) {
         return false;
     }
@@ -100,10 +100,11 @@ bool is_directory(std::string_view path) {
     return (dwAttrib != INVALID_FILE_ATTRIBUTES) && ((dwAttrib & FILE_ATTRIBUTE_DIRECTORY) != 0);
 
 #else
-    ASSERT_STRING_NULL_TERMINATED(path);
+
+    auto s = path.ensure_z();
 
     struct stat st;
-    return (::stat(path.data(), &st) == 0) && S_ISDIR(st.st_mode);
+    return (::stat(s.c_str(), &st) == 0) && S_ISDIR(st.st_mode);
 #endif
 }
 

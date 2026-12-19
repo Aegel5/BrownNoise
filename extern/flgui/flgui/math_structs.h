@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <compare>
+#include <cstring>
 
 #include "base_def.h"
 
@@ -82,8 +83,24 @@ inline int fl_round_to_int(float f) noexcept {
 }
 
 
-inline std::tuple<int, int, int, int> fl_round_4_to_int(float a, float b, float c, float d) noexcept {
-    __m128 vec = _mm_set_ps(d, c, b, a);
+// inline std::tuple<int, int, int, int> fl_round_4_to_int(float a, float b, float c, float d) noexcept {
+//     __m128 vec = _mm_set_ps(d, c, b, a);
+//     __m128i res = _mm_cvtps_epi32(vec);
+
+//     alignas(16) int tmp[4];
+//     _mm_store_si128(reinterpret_cast<__m128i*>(tmp), res);
+
+//     return {tmp[0], tmp[1], tmp[2], tmp[3]};
+// }
+
+inline std::tuple<int, int, int, int> fl_round_4_to_int(const auto& val) noexcept {
+    static_assert(sizeof(val) == 4 * sizeof(float), "Type must be 16 bytes (4 floats)");
+    static_assert(std::is_trivially_copyable_v<std::remove_cvref_t<decltype(val)>>, "Type must be trivially copyable");
+
+    float f[4];
+    std::memcpy(f, &val, sizeof(f));
+
+    __m128 vec = _mm_loadu_ps(f);
     __m128i res = _mm_cvtps_epi32(vec);
 
     alignas(16) int tmp[4];
@@ -92,16 +109,20 @@ inline std::tuple<int, int, int, int> fl_round_4_to_int(float a, float b, float 
     return {tmp[0], tmp[1], tmp[2], tmp[3]};
 }
 
-inline std::tuple<int, int, int, int> fl_round_4_to_int(const auto& val) noexcept {
-    static_assert(sizeof(val) == 4 * sizeof(float), "Type must be 16 bytes (4 floats)");
+inline std::tuple<int, int> fl_round_2_to_int(const auto& val) noexcept {
+    static_assert(sizeof(val) == 2 * sizeof(float), "Type must be 8 bytes (2 floats)");
+    static_assert(std::is_trivially_copyable_v<std::remove_cvref_t<decltype(val)>>, "Type must be trivially copyable");
 
-    __m128 vec = _mm_loadu_ps(reinterpret_cast<const float*>(&val));
+    __m64 m64_val;
+    std::memcpy(&m64_val, &val, sizeof(m64_val));
+
+    __m128 vec = _mm_loadl_pi(_mm_setzero_ps(), &m64_val);
     __m128i res = _mm_cvtps_epi32(vec);
 
-    alignas(16) int tmp[4];
-    _mm_store_si128(reinterpret_cast<__m128i*>(tmp), res);
+    int x = _mm_cvtsi128_si32(res);
+    int y = _mm_cvtsi128_si32(_mm_shuffle_epi32(res, _MM_SHUFFLE(1, 1, 1, 1)));
 
-    return {tmp[0], tmp[1], tmp[2], tmp[3]};
+    return {x, y};
 }
 
 // -----------------

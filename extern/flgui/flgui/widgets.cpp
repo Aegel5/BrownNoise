@@ -3,13 +3,9 @@
 
 namespace flgui {
 
+// void move_cursor(int delt) {}
 
-
-//void move_cursor(int delt) {}
-
-
-std::optional<float> _draw_sld(bool& clicked, std::string_view text, float prc) {
-
+std::optional<float> _draw_sld(float& drag_offset, bool& clicked, std::string_view text, float prc) {
     auto x = std::max(area_avail().w, mtrs_widget_fr_h() * 4);
     auto rect = area_acquire({x, mtrs_widget_fr_h()});
 
@@ -48,8 +44,10 @@ std::optional<float> _draw_sld(bool& clicked, std::string_view text, float prc) 
         // user clicked on our slider!
         clicked = true;
         auto pos = mouse_click->pos;
+        // В момент клика (где устанавливается clicked = true):
         if (rect2.is_contains(pos)) {
             // click on slider
+            drag_offset = pos.x - current_; // 0.0f, если кликнули по треку и бегунок прыгает под курсор                
         } else {
             // click on empty space, center - slider!
             auto cur = pos.x;
@@ -57,6 +55,7 @@ std::optional<float> _draw_sld(bool& clicked, std::string_view text, float prc) 
             clamp2(cur, start_, end_);
             res = prc = (cur - start_) / avalib_w;
             calc_rect2();
+            drag_offset = slider_w / 2;
         }
     } else {
         if (clicked && !is_mouse_pressed(MouseKey::Left)) {
@@ -66,15 +65,14 @@ std::optional<float> _draw_sld(bool& clicked, std::string_view text, float prc) 
     }
 
     if (clicked) {
-        auto move_delt = last_mouse_move_delt();
-        if (move_delt) {
-            // move slider!
-            auto x_delt = move_delt->x;
-            current_ += x_delt;
-            clamp2(current_, start_, end_);
-            res = prc = (current_ - start_) / avalib_w;
-            calc_rect2();
-        }
+        auto mouse_pos = last_mouse_pos();
+        // Вычисляем новую позицию бегунка напрямую из абсолютной координаты курсора
+        float new_pos = mouse_pos.x - drag_offset;
+        current_ = std::clamp(new_pos, start_, end_);
+
+        prc = (avalib_w > 0.0f) ? (current_ - start_) / avalib_w : 0.0f;
+        res = prc;
+        calc_rect2();
     }
 
     // ----- DRAW ALL UPDATED

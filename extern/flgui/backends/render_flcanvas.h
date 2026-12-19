@@ -121,7 +121,7 @@ class Render_FlCanvas_Viewport : public T_VP {
         return font_ptr->font.get_prime_face()->face.get_text_height(this->get_scale());
         // return font_ptr->raster.get_text_height(this->get_scale());
     }
-    virtual VecF _bk_text_draw_and_measure(VecF pos, std::string_view text, Color color, bool use_last_cache) override {
+    virtual VecF _bk_text_draw_and_measure(VecF pos_, std::string_view text, Color color, bool use_last_cache) override {
         auto* font_ptr = font_get_current_cast<FlCanvas_Font>();
         if (!use_last_cache) {
             glyphs.clear();
@@ -138,13 +138,13 @@ class Render_FlCanvas_Viewport : public T_VP {
         }
 
         if (!color.is_invisible()) {
-            fl_round_ref(pos);
+            auto [pos_x, pos_y] = fl_round_2_to_int(pos_);
             for (auto& g : glyphs) {
                 auto* data = font_ptr->font.get_raw_image(g);
                 if (g.format == fl_font_raster::GlyphFormat::A8)
-                    canvas.fill_glyph_a8_w_stride(data, g.width, g.height, pos.x + g.x, pos.y + g.y, color.to_argb32());
+                    canvas.fill_glyph_a8_w_stride(data, g.width, g.height, pos_x + g.x, pos_y + g.y, color.to_argb32());
                 else
-                    canvas.fill_image_prgb(data, g.width, g.height, pos.x + g.x, pos.y + g.y);
+                    canvas.fill_image_prgb(data, g.width, g.height, pos_x + g.x, pos_y + g.y);
             }
         }
 
@@ -175,9 +175,9 @@ class Render_FlCanvas_Viewport : public T_VP {
     }
 
     virtual void _bk_draw_texture(TextureHandle texture, VecF pos) override {
-        fl_round_ref(pos);
+        auto [pos_x, pos_y] = fl_round_2_to_int(pos);
         TextureData* t = (TextureData*)texture;
-        canvas.fill_image_prgb(t->pixels(), t->w, t->h, pos.x, pos.y);
+        canvas.fill_image_prgb(t->pixels(), t->w, t->h, pos_x, pos_y);
     }
     virtual void _bk_set_scissor(const RectF& rect) override {
         FLYTT_GUI_ASSERT_NO_FRACTION(rect);

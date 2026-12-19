@@ -5,11 +5,12 @@
 
 namespace flgui {
 
-std::optional<float> _draw_sld(bool& clicked, std::string_view text, float prc);
+std::optional<float> _draw_sld(float&,bool& clicked, std::string_view text, float prc);
 
 template <class T, T min = (T)0, T max = (T)1>
 struct NumSliderStatic {
     bool clicked = false;
+    float draw_offset{};
 
    public:
     T get_min() const { return min; }
@@ -20,7 +21,7 @@ struct NumSliderStatic {
         val = std::clamp(val, get_min(), get_max());
         auto prc = val / get_dist();
         libut_ns::static_string_buf_32 buf ("{}", val);
-        auto new_prc = _draw_sld(clicked, buf, prc);
+        auto new_prc = _draw_sld(draw_offset, clicked, buf, prc);
         if (new_prc) {
             val = get_min() + get_dist() * *new_prc;
             return true;

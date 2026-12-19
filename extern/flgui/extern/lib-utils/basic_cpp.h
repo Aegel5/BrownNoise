@@ -39,13 +39,15 @@ inline constexpr bool _is_debug() noexcept {
 #endif
 }
 
-inline void ASSERT_STRING_NULL_TERMINATED(std::string_view sv) noexcept {
-    if (sv.data() == nullptr || sv.data()[sv.size()] != '\0') [[unlikely]] {
-        std::fprintf(stderr, "FATAL: string is NOT null-terminated! (size=%zu, data=%p)\n", sv.size(),
-                     static_cast<const void*>(sv.data()));
+inline void ASSERT_STRING_NULL_TERMINATED(std::string_view sv) {
+    const auto* ptr = reinterpret_cast<const uint8_t*>(sv.data());
+    if (ptr[sv.size()] != 0) [[unlikely]] {
+        std::fprintf(stderr, "FATAL: string is NOT null-terminated! (size=%zu, data=%p)\n",
+                     sv.size(), static_cast<const void*>(ptr));
         std::fflush(stderr);
 #if defined(_MSC_VER)
         __debugbreak();
+        __fastfail(7);
 #elif defined(__clang__) || defined(__GNUC__)
         __builtin_trap();
 #endif

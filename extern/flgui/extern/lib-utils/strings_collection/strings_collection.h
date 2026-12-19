@@ -3,6 +3,7 @@
 #include "packed_string.h"
 #include "static_string_buf.h"
 #include "string_with_buf.h"
+#include "string_view_maybe_z.h"
 
 // packed
 using string2z = _packed_string<24, true>;
