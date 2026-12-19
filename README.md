@@ -7,7 +7,8 @@ Brown noise (also known as Brownian or red noise) emphasizes deep, low frequenci
 Alternatives:
 - https://github.com/rafaelmardojai/blanket
 
-<img width="913" height="698" alt="Снимок экрана_20261219_184329" src="https://github.com/user-attachments/assets/23fd82c9-0c27-43d1-8e82-1a9a9121d634" />
+<img width="752" height="537" alt="Снимок экрана_20261219_225335" src="https://github.com/user-attachments/assets/e40f0743-c3a6-473f-bdea-a385e1ab9136" />
+
 
 
 
