@@ -9,6 +9,7 @@
 #include "SinGenerate.h"
 
 #include "sound_type.h"
+#include "flgui/extern/lib-utils/synchr/wait_value.h"
 
 class Player {
     SoundType sound_mode{ SND_Voss };
@@ -27,11 +28,13 @@ class Player {
 
     ma_gainer m_gainer; // проходим через барьер памяти, синхронизации не требуется.
     bool inited = false;
-    bool isDeflow = false;
-    bool stepcalled = false;
+
+    inline static SValueRelaxed<uint32_t> underflow_cnt{};
+    //bool isDeflow = false;
+    //bool stepcalled = false;
 public:
 
-    bool IsUnderflow() { return isDeflow; }
+    int UnderflowCnt() { return underflow_cnt.load(); }
 
     void hpf_reinit(float f = 50) {
         if (inited) ma_hpf_uninit(&hpf, 0);
@@ -50,8 +53,8 @@ public:
         ma_pcm_rb_reset(&rb);
         hpf_reinit();
         noise_reinit();
-        isDeflow = false;
-        stepcalled = false;
+        //isDeflow = false;
+        //stepcalled = false;
     }
     void start() {
         step(); // забиваем буфер
@@ -94,8 +97,7 @@ public:
                 }
 
                 if (fCount > 0) {
-                    if(self->stepcalled) self->isDeflow = true;
-                    // underflow
+                    underflow_cnt.increment();
                     memset(out, 0, fCount * self->bytes_per_frame());
                 }
 
@@ -206,7 +208,7 @@ public:
             }
 #endif
             ma_pcm_rb_commit_write(&rb, framesCount);
-            stepcalled = true;
+            //stepcalled = true;
         }
 
 

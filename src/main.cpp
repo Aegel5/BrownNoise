@@ -76,8 +76,9 @@ class MainWindow : public flgui::BaseWnd {
             Settings::Save();
             player.set_volume(Settings::data.volume);
         }        
-        if (player.IsUnderflow()) {
-            flgui::text("deflow");
+        auto underflow = player.UnderflowCnt();
+        if (underflow) {
+            flgui::text_format("underflow: {}", underflow);
         }
     }
 };
