@@ -243,7 +243,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
         //     return 0;
         // }
         case WM_CREATE: {
-            float scale = ptr->bk_get_scale_from_os();
+            float scale = ptr->get_scale_from_os();
 
             if (scale != 1.0f) {
                 ptr->setup_scale(scale);
@@ -443,6 +443,7 @@ bool Window_Winapi_Viewport::create_window(const char* title, int w, int h) {
         class_registered = true;
     }
 
+    // will scale on WM_CREATE message on high dpi
     hwnd = CreateWindowExW(0, CLASS_NAME, L"Blend2D + WinAPI Color Output", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, w,
                            h, NULL, NULL, hInstance, this);
 

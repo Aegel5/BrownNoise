@@ -126,6 +126,7 @@ class Window_SDL3_Viewport : public ViewportBase {
 
         // Получаем реальный DPI-масштаб созданного окна (вернет > 0.0f, при ошибке 0.0f)
         float display_scale = SDL_GetWindowDisplayScale(window);
+        float dens = SDL_GetWindowPixelDensity(window);
         setup_scale(display_scale > 0.0f ? display_scale : 1.0f);
     }
 

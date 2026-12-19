@@ -83,15 +83,15 @@ inline int fl_round_to_int(float f) noexcept {
 }
 
 
-// inline std::tuple<int, int, int, int> fl_round_4_to_int(float a, float b, float c, float d) noexcept {
-//     __m128 vec = _mm_set_ps(d, c, b, a);
-//     __m128i res = _mm_cvtps_epi32(vec);
+inline std::tuple<int, int, int, int> fl_round_4_to_int(float a, float b, float c, float d) noexcept {
+    __m128 vec = _mm_set_ps(d, c, b, a);
+    __m128i res = _mm_cvtps_epi32(vec);
 
-//     alignas(16) int tmp[4];
-//     _mm_store_si128(reinterpret_cast<__m128i*>(tmp), res);
+    alignas(16) int tmp[4];
+    _mm_store_si128(reinterpret_cast<__m128i*>(tmp), res);
 
-//     return {tmp[0], tmp[1], tmp[2], tmp[3]};
-// }
+    return {tmp[0], tmp[1], tmp[2], tmp[3]};
+}
 
 inline std::tuple<int, int, int, int> fl_round_4_to_int(const auto& val) noexcept {
     static_assert(sizeof(val) == 4 * sizeof(float), "Type must be 16 bytes (4 floats)");

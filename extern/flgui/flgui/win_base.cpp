@@ -25,7 +25,7 @@ void BaseWnd::draw_2() {
     if (is_full_screen) {
         canvas_clear(get_color(ClWindowBg));
     } else {
-        canvas_color(rect, get_color(ClWindowBg), mtrs_wnd_border_round());
+        canvas_color(rect, get_color(ClWindowBg), mtrs_wnd_corner_round());
     }
 
     auto brd = mtrs_wnd_border();
@@ -37,7 +37,7 @@ void BaseWnd::draw_2() {
 
     auto capt_rect = _draw_caption();
     if (brd > 0) {
-        canvas_border(rect, brd, mtrs_wnd_border_round());
+        canvas_border(rect, brd, mtrs_wnd_corner_round());
     }
 
     // USER DRAWNING

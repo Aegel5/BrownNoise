@@ -144,7 +144,7 @@ protected:
 
     //     return res;
     // }
-    float bk_get_scale_from_os() {
+    float get_scale_from_os() {
         // 1. Windows 10 (1607+) — точный DPI монитора, на котором находится окно
         if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
             using GetDpiForWindow_t = UINT(WINAPI*)(HWND);

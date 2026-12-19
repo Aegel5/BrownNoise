@@ -70,7 +70,7 @@ inline float mtrs_widget_fr_corner_round(){
     return get_ctx()->_cur_mtrs->widget_frame_corner_round;
 }
 
-inline float mtrs_wnd_border_round(){
+inline float mtrs_wnd_corner_round(){
     return get_ctx()->_cur_mtrs->wnd_border_round;
 }
 
@@ -107,12 +107,12 @@ inline  float scale(float v) {
     return v * scale_get();
 }
 
-// inline  float scale_round(float v) {
-//     return fl_round(v * scale_get());
-// }
+inline  float scale_round(float v) {
+    return fl_round(scale(v));
+}
 
 // inline VecF scale_round(VecF v) {
-//     return {fl_round(v.x * scale_get()), fl_round(v.y * scale_get())};
+//     return {scale_round(v.x), scale_round(v.y)};
 // }
 
 // --------------- CANVAS

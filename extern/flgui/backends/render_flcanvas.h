@@ -109,9 +109,10 @@ class Render_FlCanvas_Viewport : public T_VP {
         
         // round w and h, not edges! So all similar rects will have same sizes.
         // Having margin around elements will protect from overlap elements on each other.
-        auto [x0, y0, w, h] = fl_round_4_to_int(rect);
-        int x1 = x0 + w;
-        int y1 = y0 + h;
+        // auto [x0, y0, w, h] = fl_round_4_to_int(rect);
+        // int x1 = x0 + w;
+        // int y1 = y0 + h;
+        auto [x0, y0, x1, y1] = fl_round_4_to_int(rect.x, rect.y, rect.xmax(), rect.ymax());
 
         const auto argb = color.to_argb32();
         canvas.fill_color(x0, y0, x1, y1, argb, round_corner);
