@@ -43,7 +43,7 @@ class Voss {
    public:
     explicit Voss(int numGens = 15)
         : engine(std::random_device{}()) {
-        const int count = std::max(1, numGens - kSkip);
+        const int count = std::max(0, numGens - kSkip);
         gens.reserve(count);
 
         int lastPeriod = 0;
@@ -53,17 +53,24 @@ class Voss {
             lastPeriod = g.period;
 
             g.invPeriod = 1.0f / static_cast<float>(g.period);
-            g.timer = 0;
-            g.currentVal = nextRandom();
+            g.timer = std::uniform_int_distribution<int>(0, g.period - 1)(engine);
+
+            const float startVal = nextRandom();
             g.targetVal = nextRandom();
-            g.step = (g.targetVal - g.currentVal) * g.invPeriod;
+            g.step = (g.targetVal - startVal) * g.invPeriod;
+            // Ставим currentVal в точку отрезка, соответствующую начальной фазе timer
+            g.currentVal = startVal + g.step * static_cast<float>(g.timer);
 
             gens.push_back(g);
         }
 
         // Статистическая нормализация (3 сигмы = 1.73 * sqrt(n). Возьмем с запасом + softLimit для страховки)
-        const auto cnt = static_cast<float>(gens.size());
-        normFactor = 1.0f / std::min(std::sqrt(cnt) * 2.4f, cnt);
+        if (!gens.empty()) {
+            const auto cnt = static_cast<float>(gens.size());
+            normFactor = 1.0f / std::min(std::sqrt(cnt) * 2.4f, cnt);
+        } else {
+            normFactor = 0.0f;
+        }
     }
 
     float getNext() {
