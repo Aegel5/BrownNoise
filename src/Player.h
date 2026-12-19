@@ -9,14 +9,15 @@
 #include <vector>
 
 #include "../extern/miniaudio/miniaudio.h"
-#include "Red1.h"
 #include "Voss.h"
 #include "flgui/extern/lib-utils/synchr/wait_value.h"
 #include "sound_type.h"
 
 class Player {
+
     // 1. Изолированный генератор для Voss с личным ФВЧ
     struct VossGenerator {
+
         Voss voss[2];
         ma_hpf hpf{};
         bool inited = false;
@@ -33,30 +34,6 @@ class Player {
             for (ma_uint32 i = 0; i < frames; ++i) {
                 float left = voss[0].getNext();
                 float right = voss[1].getNext();
-                write_channels(out + i * ch, ch, left, right);
-            }
-            ma_hpf_process_pcm_frames(&hpf, out, out, frames);
-        }
-    };
-
-    // 2. Изолированный генератор для BrownRibbon с личным ФВЧ
-    struct RibbonGenerator {
-        Red1 red1[2];
-        ma_hpf hpf{};
-        bool inited = false;
-
-        void init(int channels, uint32_t sampleRate) {
-            auto conf = ma_hpf_config_init(ma_format_f32, channels, sampleRate, 50, 2);
-            if (ma_hpf_init(&conf, nullptr, &hpf) != MA_SUCCESS) std::terminate();
-            inited = true;
-        }
-        ~RibbonGenerator() {
-            if (inited) ma_hpf_uninit(&hpf, nullptr);
-        }
-        void render(float* out, ma_uint32 frames, int ch) {
-            for (ma_uint32 i = 0; i < frames; ++i) {
-                float left = red1[0].Next();
-                float right = red1[1].Next();
                 write_channels(out + i * ch, ch, left, right);
             }
             ma_hpf_process_pcm_frames(&hpf, out, out, frames);
@@ -107,7 +84,7 @@ class Player {
 
     // Состояние плеера
     VossGenerator gen_voss;
-    RibbonGenerator gen_ribbon;
+    //RibbonGenerator gen_ribbon;
     StandardBrownGenerator gen_brown;
 
     std::atomic<SoundType> target_mode{SND_Voss};
@@ -137,7 +114,7 @@ class Player {
         if (mode == SND_BrownStandart) {
             gen_brown.render(out, frames, ch);
         } else if (mode == SND_BrownRibbon) {
-            gen_ribbon.render(out, frames, ch);
+            //gen_ribbon.render(out, frames, ch);
         } else {
             gen_voss.render(out, frames, ch);
         }
@@ -185,7 +162,7 @@ class Player {
 
         // Инициализируем генераторы с их личными фильтрами
         gen_voss.init(channels(), m_device.sampleRate);
-        gen_ribbon.init(channels(), m_device.sampleRate);
+        //gen_ribbon.init(channels(), m_device.sampleRate);
 
         if (ma_pcm_rb_init(ma_format_f32, channels(), m_device.sampleRate / 4, nullptr, nullptr, &rb) != MA_SUCCESS) {
             std::terminate();
