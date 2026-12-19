@@ -65,7 +65,7 @@ class MainWindow : public flgui::BaseWnd {
         };
         btn(SND_Voss);
         btn(SND_BrownStandart);
-        btn(SND_PinkStandart);
+        //btn(SND_PinkStandart);
         btn(SND_BrownRibbon);
         if (slider.draw(Settings::data.volume)) {
             save_request = true;

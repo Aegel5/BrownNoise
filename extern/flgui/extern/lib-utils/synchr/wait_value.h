@@ -9,9 +9,13 @@ struct SValueRelaxed {
 
    public:
     // Безопасная установка значения + уведомление потоков
-    void set(T newValue) {
+    void set_notify(T newValue) {
         value.store(newValue, std::memory_order_relaxed);
         value.notify_all();  // Будим все ждущие потоки
+    }
+
+    void set(T newValue) {
+        value.store(newValue, std::memory_order_relaxed);
     }
 
     // Тот самый продвинутый wait без мьютексов
@@ -26,7 +30,7 @@ struct SValueRelaxed {
 
     // Атомарная установка значения, если текущее не равно not_override
     // Возвращает true, если новое значение установлено, и false, если уперлись в not_override
-    bool set_not_override(T newValue, T not_override) {
+    bool set_notify_not_override(T newValue, T not_override) {
         T current = value.load(std::memory_order_relaxed);
         
         while (current != not_override) {
