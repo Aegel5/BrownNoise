@@ -34,10 +34,9 @@ std::optional<float> _draw_sld(float& drag_offset, bool& clicked, std::string_vi
         rect2 = rect;
         rect2.move_x_delt(avalib_w * prc);
         rect2.set_width(slider_w);
-        rect2.shrink(scale_round({1.0f, 1.0f}));
+        rect2.shrink(scale(1.0f));
     };
     calc_rect2();
-
     // ---- process mouse and RECALC percent!
     auto mouse_click = try_consume_mouse_click(rect, MouseKey::Left);
     if (mouse_click) {
@@ -77,7 +76,7 @@ std::optional<float> _draw_sld(float& drag_offset, bool& clicked, std::string_vi
 
     // ----- DRAW ALL UPDATED
     canvas_color_round_wdg(rect, get_color(ClInputBg));
-    pos.x += fl_round((total_width - text_w) / 2);
+    pos.x += (total_width - text_w) / 2;
     pos.y += mtrs_widget_fr_pad().y;
     canvas_text_draw_last(pos);
     canvas_color_round_wdg(rect2, get_color(ClSliderBg));

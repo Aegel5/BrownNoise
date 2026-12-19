@@ -107,13 +107,13 @@ inline  float scale(float v) {
     return v * scale_get();
 }
 
-inline  float scale_round(float v) {
-    return fl_round(v * scale_get());
-}
+// inline  float scale_round(float v) {
+//     return fl_round(v * scale_get());
+// }
 
-inline VecF scale_round(VecF v) {
-    return {fl_round(v.x * scale_get()), fl_round(v.y * scale_get())};
-}
+// inline VecF scale_round(VecF v) {
+//     return {fl_round(v.x * scale_get()), fl_round(v.y * scale_get())};
+// }
 
 // --------------- CANVAS
 
