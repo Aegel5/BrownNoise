@@ -126,7 +126,7 @@ int main() {
             return 1;
     }
 
-    backend.bk_add_timer(200, [&]() { player.step(); });
+    backend.bk_add_timer(100, [&]() { player.step(); });
     backend.bk_add_timer(1000, [&]() { 
         if(save_request){
             save_request = false;
