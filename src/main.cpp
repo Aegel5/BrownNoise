@@ -76,10 +76,6 @@ class MainWindow : public flgui::BaseWnd {
             Settings::Save();
             player.set_volume(Settings::data.volume);
         }        
-        auto underflow = player.UnderflowCnt();
-        if (underflow) {
-            flgui::text_format("underflow: {}", underflow);
-        }
     }
 };
 
@@ -126,7 +122,6 @@ int main() {
             return 1;
     }
 
-    backend.bk_add_timer(50, [&]() { player.step(); });
     backend.bk_add_timer(1000, [&]() { 
         if(save_request){
             save_request = false;

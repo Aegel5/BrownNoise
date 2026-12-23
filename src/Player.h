@@ -4,7 +4,6 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <exception>
 #include <vector>
 
@@ -14,10 +13,7 @@
 #include "sound_type.h"
 
 class Player {
-
-    // 1. Изолированный генератор для Voss с личным ФВЧ
     struct VossGenerator {
-
         Voss voss[2];
         ma_hpf hpf{};
         bool inited = false;
@@ -27,20 +23,21 @@ class Player {
             if (ma_hpf_init(&conf, nullptr, &hpf) != MA_SUCCESS) std::terminate();
             inited = true;
         }
+
         ~VossGenerator() {
             if (inited) ma_hpf_uninit(&hpf, nullptr);
         }
+
         void render(float* out, ma_uint32 frames, int ch) {
             for (ma_uint32 i = 0; i < frames; ++i) {
-                float left = voss[0].getNext();
-                float right = voss[1].getNext();
+                const float left = voss[0].getNext();
+                const float right = voss[1].getNext();
                 write_channels(out + i * ch, ch, left, right);
             }
             ma_hpf_process_pcm_frames(&hpf, out, out, frames);
         }
     };
 
-    // 3. Изолированный двухкаскадный BrownStandart (ФВЧ встроен в затухание)
     struct StandardBrownGenerator {
         uint32_t rng_state = 0x12345678u;
         float brown_a[MA_MAX_CHANNELS]{};
@@ -66,15 +63,14 @@ class Player {
         }
     };
 
-    // Вспомогательная раскладка стерео по каналам (включая 5.1)
     static void write_channels(float* frame_out, int ch, float left, float right) {
         if (ch == 6) {
-            frame_out[0] = left;                   // Front L
-            frame_out[1] = right;                  // Front R
-            frame_out[2] = (left + right) * 0.5f;  // Center
-            frame_out[3] = (left + right) * 0.5f;  // LFE
-            frame_out[4] = left;                   // Surround L
-            frame_out[5] = right;                  // Surround R
+            frame_out[0] = left;
+            frame_out[1] = right;
+            frame_out[2] = (left + right) * 0.5f;
+            frame_out[3] = (left + right) * 0.5f;
+            frame_out[4] = left;
+            frame_out[5] = right;
         } else {
             for (int j = 0; j < ch; ++j) {
                 frame_out[j] = (j & 1) ? right : left;
@@ -82,41 +78,85 @@ class Player {
         }
     }
 
-    // Состояние плеера
+    static constexpr ma_uint32 kCrossfadeChunkFrames = 1024;
+
     VossGenerator gen_voss;
-    //RibbonGenerator gen_ribbon;
     StandardBrownGenerator gen_brown;
 
     std::atomic<SoundType> target_mode{SND_Voss};
     SoundType active_mode{SND_Voss};
     SoundType prev_mode{SND_Voss};
 
-    int fade_pos = 0;
-    int fade_total = 0;
+    ma_uint32 fade_pos = 0;
+    ma_uint32 fade_total = 0;
     std::vector<float> crossfade_buf;
 
     ma_device m_device{};
-    ma_pcm_rb rb{};
     ma_gainer m_gainer{};
 
     int m_channels = 0;
     bool inited = false;
-    bool playing = false;
 
     SValueRelaxed<float> m_volume{};
-    SValueRelaxed<uint32_t> underflow_cnt{};
-
-    int channels() const { return m_channels; }
-    size_t bytes_per_frame() const { return sizeof(float) * channels(); }
 
     void render_mode(SoundType mode, float* out, ma_uint32 frames) {
-        const int ch = channels();
         if (mode == SND_BrownStandart) {
-            gen_brown.render(out, frames, ch);
-        } else if (mode == SND_BrownRibbon) {
-            //gen_ribbon.render(out, frames, ch);
+            gen_brown.render(out, frames, m_channels);
         } else {
-            gen_voss.render(out, frames, ch);
+            gen_voss.render(out, frames, m_channels);
+        }
+    }
+
+    void render_chunk(float* out, ma_uint32 frames) {
+        if (fade_pos < fade_total) {
+            render_mode(prev_mode, crossfade_buf.data(), frames);
+            render_mode(active_mode, out, frames);
+
+            for (ma_uint32 i = 0; i < frames; ++i) {
+                const float t = (fade_pos < fade_total)
+                                    ? (static_cast<float>(fade_pos++) / static_cast<float>(fade_total))
+                                    : 1.0f;
+                const float gain_new = std::sqrt(t);
+                const float gain_old = std::sqrt(1.0f - t);
+
+                for (int c = 0; c < m_channels; ++c) {
+                    const size_t idx = static_cast<size_t>(i) * m_channels + c;
+                    out[idx] = crossfade_buf[idx] * gain_old + out[idx] * gain_new;
+                }
+            }
+        } else {
+            render_mode(active_mode, out, frames);
+        }
+
+#ifndef NDEBUG
+        const size_t total_samples = static_cast<size_t>(frames) * m_channels;
+        for (size_t i = 0; i < total_samples; ++i) {
+            if (out[i] > 1.0f || out[i] < -1.0f) std::terminate();
+        }
+#endif
+    }
+
+    void on_audio(float* out, ma_uint32 frames) {
+        const float vol = m_volume.load();
+        if (m_gainer.pNewGains && vol != m_gainer.pNewGains[0]) {
+            ma_gainer_set_gain(&m_gainer, vol);
+        }
+
+        const SoundType desired = target_mode.load(std::memory_order_relaxed);
+        if (desired != active_mode) {
+            prev_mode = active_mode;
+            active_mode = desired;
+            fade_total = m_device.sampleRate / 4;  // 250 мс плавного перетекания
+            fade_pos = 0;
+        }
+
+        while (frames > 0) {
+            const ma_uint32 chunk = std::min(frames, kCrossfadeChunkFrames);
+            render_chunk(out, chunk);
+            ma_gainer_process_pcm_frames(&m_gainer, out, out, chunk);
+
+            out += static_cast<size_t>(chunk) * m_channels;
+            frames -= chunk;
         }
     }
 
@@ -125,50 +165,23 @@ class Player {
         auto config = ma_device_config_init(ma_device_type_playback);
         config.playback.format = ma_format_f32;
         config.noFixedSizedCallback = true;
-        config.periodSizeInFrames = 1024;
+        config.periodSizeInFrames = kCrossfadeChunkFrames;
         config.periods = 4;
         config.noPreSilencedOutputBuffer = true;
         config.pUserData = this;
 
-        config.dataCallback = [](ma_device* pD, void* pOut_, const void*, ma_uint32 fCount) {
-            auto* self = static_cast<Player*>(pD->pUserData);
-            auto* out = static_cast<uint8_t*>(pOut_);
-
-            const float vol = self->m_volume.load();
-            if (self->m_gainer.pNewGains && vol != self->m_gainer.pNewGains[0]) {
-                ma_gainer_set_gain(&self->m_gainer, vol);
-            }
-
-            while (fCount > 0) {
-                ma_uint32 frames_to_read = fCount;
-                void* input = nullptr;
-                ma_pcm_rb_acquire_read(&self->rb, &frames_to_read, &input);
-                if (frames_to_read == 0) break;
-
-                ma_gainer_process_pcm_frames(&self->m_gainer, out, input, frames_to_read);
-                out += frames_to_read * self->bytes_per_frame();
-                fCount -= frames_to_read;
-                ma_pcm_rb_commit_read(&self->rb, frames_to_read);
-            }
-
-            if (fCount > 0) {
-                self->underflow_cnt.increment();
-                std::memset(out, 0, fCount * self->bytes_per_frame());
-            }
+        config.dataCallback = [](ma_device* pDevice, void* pOutput, const void*, ma_uint32 frameCount) {
+            static_cast<Player*>(pDevice->pUserData)->on_audio(static_cast<float*>(pOutput), frameCount);
         };
 
         if (ma_device_init(nullptr, &config, &m_device) != MA_SUCCESS) std::terminate();
-        m_channels = m_device.playback.channels;
+        m_channels = static_cast<int>(m_device.playback.channels);
 
-        // Инициализируем генераторы с их личными фильтрами
-        gen_voss.init(channels(), m_device.sampleRate);
-        //gen_ribbon.init(channels(), m_device.sampleRate);
+        gen_voss.init(m_channels, m_device.sampleRate);
 
-        if (ma_pcm_rb_init(ma_format_f32, channels(), m_device.sampleRate / 4, nullptr, nullptr, &rb) != MA_SUCCESS) {
-            std::terminate();
-        }
+        crossfade_buf.resize(static_cast<size_t>(kCrossfadeChunkFrames) * m_channels);
 
-        auto gainer_cfg = ma_gainer_config_init(channels(), m_device.sampleRate / 4);
+        auto gainer_cfg = ma_gainer_config_init(m_channels, m_device.sampleRate / 4);
         if (ma_gainer_init(&gainer_cfg, nullptr, &m_gainer) != MA_SUCCESS) std::terminate();
         ma_gainer_set_master_volume(&m_gainer, 1.0f);
         ma_gainer_set_gain(&m_gainer, 0.0f);
@@ -180,7 +193,6 @@ class Player {
         if (inited) {
             ma_device_uninit(&m_device);
             ma_gainer_uninit(&m_gainer, nullptr);
-            ma_pcm_rb_uninit(&rb);
         }
     }
 
@@ -189,64 +201,10 @@ class Player {
     Player(Player&&) = delete;
     Player& operator=(Player&&) = delete;
 
-    uint32_t UnderflowCnt() const { return underflow_cnt.load(); }
     void set_volume(float vol) { m_volume.set(vol); }
     void SetMode(SoundType t) { target_mode.store(t, std::memory_order_relaxed); }
 
     void start() {
-        step();
-        if (ma_device_start(&m_device) == MA_SUCCESS) {
-            playing = true;
-        }
-    }
-
-    void step() {
-        const int ch = channels();
-
-        while (true) {
-            const SoundType desired = target_mode.load(std::memory_order_relaxed);
-            if (desired != active_mode) {
-                prev_mode = active_mode;
-                active_mode = desired;
-                fade_total = m_device.sampleRate / 4;  // 250 мс плавного перетекания
-                fade_pos = 0;
-            }
-
-            ma_uint32 framesCount = 1024;
-            void* data_ = nullptr;
-            ma_pcm_rb_acquire_write(&rb, &framesCount, &data_);
-            if (framesCount == 0) break;
-            auto* out = static_cast<float*>(data_);
-
-            if (fade_pos < fade_total) {
-                const size_t samples = static_cast<size_t>(framesCount) * ch;
-                if (crossfade_buf.size() < samples) crossfade_buf.resize(samples);
-
-                render_mode(prev_mode, crossfade_buf.data(), framesCount);
-                render_mode(active_mode, out, framesCount);
-
-                for (ma_uint32 i = 0; i < framesCount; ++i) {
-                    const float t = (fade_pos < fade_total)
-                                        ? (static_cast<float>(fade_pos++) / fade_total)
-                                        : 1.0f;
-                    const float gain_new = std::sqrt(t);
-                    const float gain_old = std::sqrt(1.0f - t);
-
-                    for (int c = 0; c < ch; ++c) {
-                        const size_t idx = i * ch + c;
-                        out[idx] = crossfade_buf[idx] * gain_old + out[idx] * gain_new;
-                    }
-                }
-            } else {
-                render_mode(active_mode, out, framesCount);
-            }
-
-#ifndef NDEBUG
-            for (size_t i = 0; i < static_cast<size_t>(framesCount) * ch; ++i) {
-                if (out[i] > 1.0f || out[i] < -1.0f) std::terminate();
-            }
-#endif
-            ma_pcm_rb_commit_write(&rb, framesCount);
-        }
+        ma_device_start(&m_device);
     }
 };
