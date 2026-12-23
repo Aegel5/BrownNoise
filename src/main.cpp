@@ -49,10 +49,9 @@ class MainWindow : public flgui::BaseWnd {
     void on_create() override { set_fullscreen_no_decor(); }
     void draw() override {
         using namespace flgui;
-        //flgui::text_format("Current: {}", SoundTypeName(Settings::data.last_mode));
         auto btn = [&](auto type) {
-            flgui::ColorPop pop (flgui::ClButtonBg);
-            if(Settings::data.last_mode == type){
+            flgui::ColorPop pop(flgui::ClButtonBg);
+            if (Settings::data.last_mode == type) {
                 pop.setup(Color::from_argb32(0xff6496cc));
             }
             if (button(SoundTypeName(type))) {
@@ -65,8 +64,6 @@ class MainWindow : public flgui::BaseWnd {
         };
         btn(SND_Voss);
         btn(SND_BrownStandart);
-        //btn(SND_PinkStandart);
-        //btn(SND_BrownRibbon);
         if (slider.draw(Settings::data.volume)) {
             save_request = true;
             player.set_volume(Settings::data.volume);
@@ -75,7 +72,14 @@ class MainWindow : public flgui::BaseWnd {
             Settings::data.volume = Settings::init_vol;
             Settings::Save();
             player.set_volume(Settings::data.volume);
-        }        
+        }
+        // ----- STATS
+#ifndef NDEBUG        
+        const auto stats = player.load_stats(true);
+        text_format("DSP: {:.2f}% (peak {:.2f}%)", stats.last_load_pct, stats.max_load_pct);
+        text_format("Render: {} / {} us | Overloads: {}", stats.last_render_us, stats.budget_us, stats.overloads);
+        request_frame_delay_ms(500);
+#endif        
     }
 };
 
@@ -89,7 +93,7 @@ int main() {
     // create backend data on stack
     T_BK backend{};
     if (!backend.bk_init())
-        return 1;    
+        return 1;
     backend.setup_as_current();
 
     Settings::Load();
@@ -122,8 +126,8 @@ int main() {
             return 1;
     }
 
-    backend.bk_add_timer(1000, [&]() { 
-        if(save_request){
+    backend.bk_add_timer(1000, [&]() {
+        if (save_request) {
             save_request = false;
             Settings::Save();
         }

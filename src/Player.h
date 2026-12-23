@@ -12,7 +12,10 @@
 #include "flgui/extern/lib-utils/synchr/wait_value.h"
 #include "sound_type.h"
 
+#include "audio_load_meter.h"
+
 class Player {
+    AudioLoadMeter m_load_meter;
     struct VossGenerator {
         Voss voss[2];
         ma_hpf hpf{};
@@ -20,12 +23,14 @@ class Player {
 
         void init(int channels, uint32_t sampleRate) {
             auto conf = ma_hpf_config_init(ma_format_f32, channels, sampleRate, 50, 2);
-            if (ma_hpf_init(&conf, nullptr, &hpf) != MA_SUCCESS) std::terminate();
+            if (ma_hpf_init(&conf, nullptr, &hpf) != MA_SUCCESS)
+                std::terminate();
             inited = true;
         }
 
         ~VossGenerator() {
-            if (inited) ma_hpf_uninit(&hpf, nullptr);
+            if (inited)
+                ma_hpf_uninit(&hpf, nullptr);
         }
 
         void render(float* out, ma_uint32 frames, int ch) {
@@ -113,9 +118,8 @@ class Player {
             render_mode(active_mode, out, frames);
 
             for (ma_uint32 i = 0; i < frames; ++i) {
-                const float t = (fade_pos < fade_total)
-                                    ? (static_cast<float>(fade_pos++) / static_cast<float>(fade_total))
-                                    : 1.0f;
+                const float t =
+                    (fade_pos < fade_total) ? (static_cast<float>(fade_pos++) / static_cast<float>(fade_total)) : 1.0f;
                 const float gain_new = std::sqrt(t);
                 const float gain_old = std::sqrt(1.0f - t);
 
@@ -131,12 +135,17 @@ class Player {
 #ifndef NDEBUG
         const size_t total_samples = static_cast<size_t>(frames) * m_channels;
         for (size_t i = 0; i < total_samples; ++i) {
-            if (out[i] > 1.0f || out[i] < -1.0f) std::terminate();
+            if (out[i] > 1.0f || out[i] < -1.0f)
+                std::terminate();
         }
 #endif
     }
 
     void on_audio(float* out, ma_uint32 frames) {
+#ifndef NDEBUG        
+        const auto scoped = m_load_meter.measure(frames, m_device.sampleRate);
+#endif        
+
         const float vol = m_volume.load();
         if (m_gainer.pNewGains && vol != m_gainer.pNewGains[0]) {
             ma_gainer_set_gain(&m_gainer, vol);
@@ -161,6 +170,7 @@ class Player {
     }
 
    public:
+    AudioLoadMeter::Stats load_stats(bool reset_peaks = false) noexcept { return m_load_meter.snapshot(reset_peaks); }   
     Player() {
         auto config = ma_device_config_init(ma_device_type_playback);
         config.playback.format = ma_format_f32;
@@ -174,7 +184,8 @@ class Player {
             static_cast<Player*>(pDevice->pUserData)->on_audio(static_cast<float*>(pOutput), frameCount);
         };
 
-        if (ma_device_init(nullptr, &config, &m_device) != MA_SUCCESS) std::terminate();
+        if (ma_device_init(nullptr, &config, &m_device) != MA_SUCCESS)
+            std::terminate();
         m_channels = static_cast<int>(m_device.playback.channels);
 
         gen_voss.init(m_channels, m_device.sampleRate);
@@ -182,7 +193,8 @@ class Player {
         crossfade_buf.resize(static_cast<size_t>(kCrossfadeChunkFrames) * m_channels);
 
         auto gainer_cfg = ma_gainer_config_init(m_channels, m_device.sampleRate / 4);
-        if (ma_gainer_init(&gainer_cfg, nullptr, &m_gainer) != MA_SUCCESS) std::terminate();
+        if (ma_gainer_init(&gainer_cfg, nullptr, &m_gainer) != MA_SUCCESS)
+            std::terminate();
         ma_gainer_set_master_volume(&m_gainer, 1.0f);
         ma_gainer_set_gain(&m_gainer, 0.0f);
 
@@ -204,7 +216,5 @@ class Player {
     void set_volume(float vol) { m_volume.set(vol); }
     void SetMode(SoundType t) { target_mode.store(t, std::memory_order_relaxed); }
 
-    void start() {
-        ma_device_start(&m_device);
-    }
+    void start() { ma_device_start(&m_device); }
 };
