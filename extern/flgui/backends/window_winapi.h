@@ -1,10 +1,9 @@
 #pragma once
 
+// include before windows
 #include "../flgui/flgui.h"
 
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include "windows.h"
+#include "../extern/lib-utils/win_include.h"
 
 #include "_win_DC.h"
 
@@ -12,8 +11,6 @@
 #pragma comment(lib, "dwmapi.lib")
 
 #include "_win_timers_host.h"
-
-// #include "../extern/lib-utils/measure.h"
 
 namespace flgui {
 

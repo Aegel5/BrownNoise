@@ -1,10 +1,13 @@
 #include "render_flcanvas.h"
 #include "window_winapi.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
 #define NOMINMAX
-
-#include "windows.h"
+#endif
+#include <windows.h>
 
 namespace flgui {
 

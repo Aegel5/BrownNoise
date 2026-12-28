@@ -3,7 +3,7 @@
 using std::string_view;
 
 #ifdef WIN32
-#include "../win_include.h"
+#include "../win_include2.h"
 
 static std::wstring _convert(std::string_view str) {
     int size_needed = MultiByteToWideChar(65001, 0, str.data(), static_cast<int>(str.size()), nullptr, 0);

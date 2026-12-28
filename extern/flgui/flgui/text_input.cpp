@@ -109,7 +109,7 @@ bool TextInput::draw(std::string& buf) {
                 cursorPos -= to_del;
             }
         }
-        if (try_consume_hk(Key::DELETE, true)) {
+        if (try_consume_hk(Key::DEL, true)) {
             if (cursorPos < buf.size()) {
                 res = true;
                 auto to_del = utf8_next_codepoint_len(buf, cursorPos);

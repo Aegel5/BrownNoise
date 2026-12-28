@@ -1,19 +1,15 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-
 #include "window_winapi.h"
+
+#include <windowsx.h>  // Важно! Здесь объявлены GET_X_LPARAM и GET_Y_LPARAM
 
 #include "../extern/lib-utils/clipboard/__get_str_win.h"
 #include "../extern/lib-utils/clipboard/__set_str_win.h"
 #include "../extern/lib-utils/string_conv.h"
 
-#include <windowsx.h>  // Важно! Здесь объявлены GET_X_LPARAM и GET_Y_LPARAM
-#include "windows.h"
-
 #include <format>
 // inline static std::vector<std::string> log1;
 
-#undef DELETE
+//#undef DELETE
 
 namespace flgui {
 
@@ -159,7 +155,7 @@ Key to_key(uint32_t vk) {
         case VK_PRIOR:
             return Key::PAGEUP;  // 75
         case VK_DELETE:
-            return Key::DELETE;  // 76
+            return Key::DEL;  // 76
         case VK_END:
             return Key::END;  // 77
         case VK_NEXT:
