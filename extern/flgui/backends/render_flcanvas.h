@@ -180,9 +180,13 @@ class Render_FlCanvas_Viewport : public T_VP {
         TextureData* t = (TextureData*)texture;
         canvas.fill_image_prgb(t->pixels(), t->w, t->h, pos_x, pos_y);
     }
-    virtual void _bk_set_scissor(const RectF& rect) override {
-        FLYTT_GUI_ASSERT_NO_FRACTION(rect);
-        canvas.setup_clip_area(rect.x, rect.y, rect.xmax(), rect.ymax());
+    virtual void _bk_set_scissor(const BoxF& rect) override {
+
+        // to convert scissor float to integer, we will use the same round_edges strategi
+        // if it will produce some artifacts, we can move to ROUND SHRINK strategi instread
+
+        auto [x0, y0, x1, y1] = fl_round_4_to_int(rect);
+        canvas.setup_clip_area(x0, y0, x1, y1);
     }
     virtual void _bk_clear_scissor() override { canvas.clear_clipper(); }
     virtual void _bk_clear_canvas(Color color) { canvas.fill_all_opaque(color.to_argb32()); }

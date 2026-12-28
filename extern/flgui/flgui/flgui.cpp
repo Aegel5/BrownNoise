@@ -43,7 +43,7 @@ static void calculate_overlap(const std::vector<BaseWndPtr>& list) {
         cur->_impl_rect_max_overlaped = max_box;
 
         if (max2(max_area, cur_rect.w * cur_rect.h)) {
-            max_box = BoxF{cur_rect};
+            max_box = cur_rect.to_boxf();
         }
     }
 }

@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include "../flgui/flgui.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -14,7 +13,7 @@
 
 #include "_win_timers_host.h"
 
-//#include "../extern/lib-utils/measure.h"
+// #include "../extern/lib-utils/measure.h"
 
 namespace flgui {
 
@@ -37,16 +36,16 @@ class Window_Winapi_Backend : public BackendBase {
                 fn(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
             }
         }
-    }    
+    }
 
    public:
-    bool bk_init() override { 
+    bool bk_init() override {
         enable_dpi_awareness();
-        return true; 
-    }    
+        return true;
+    }
 
-    virtual std::string bk_clipboard_get();
-    virtual void bk_clipboard_set(std::string_view) {}
+    virtual std::string bk_clipboard_get() override;
+    virtual void bk_clipboard_set(std::string_view) override;
     virtual VecI bk_get_main_monitor_working_size() override {
         VecI result = {0, 0};
 
@@ -67,11 +66,11 @@ class Window_Winapi_Backend : public BackendBase {
 class Window_Winapi_Viewport : public ViewportBase {
     VecI client_size{};
 
-protected:    
+   protected:
     Win_DC mem_dc;
 
-    void copy_memdc_to_windc(){
-        //Measure g{"BitBlt"};
+    void copy_memdc_to_windc() {
+        // Measure g{"BitBlt"};
         BitBlt(windowDC, 0, 0, mem_dc.m_width, mem_dc.m_height, mem_dc.get_dc(), 0, 0, SRCCOPY);
     }
 
@@ -85,7 +84,7 @@ protected:
         int h = rc.bottom - rc.top;
         if (w > 0 && h > 0 && mem_dc.get_dc()) {
             BitBlt(hdc, x, y, w, h, mem_dc.get_dc(), x, y, SRCCOPY);
-        }        
+        }
     };
     wchar_t _high_surrogate = 0;
 
@@ -93,7 +92,7 @@ protected:
     HDC windowDC = 0;
     HWND hwnd = 0;
     ~Window_Winapi_Viewport() {}
-    bool create_window(const char* title, int w, int h);
+    virtual bool bk_initialize_window(std::string_view title, int w, int h) override;
     virtual VecI bk_get_viewport_size() { return client_size; }
     virtual void bk_set_title(std::string_view text) {
         if (!hwnd) {
@@ -119,31 +118,7 @@ protected:
         // 3. Устанавливаем заголовок окна
         SetWindowTextW(hwnd, wide_text.c_str());
     }
-    // virtual VecI bk_get_monitor_size() {
-    //     VecI res{};
-    //     // 1. Получаем дескриптор монитора для окна (ближайшего, если окно за пределами экрана)
-    //     HMONITOR hMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    //     if (!hMonitor) {
-    //         return res;
-    //     }
 
-    //     // 2. Заполняем структуру информацией о мониторе
-    //     MONITORINFO mi = {0};
-    //     mi.cbSize = sizeof(MONITORINFO);
-
-    //     if (GetMonitorInfo(hMonitor, &mi)) {
-    //         // Полный размер экрана в пикселях
-    //         auto& rc = mi.rcWork;
-    //         res.x = rc.right - rc.left;
-    //         res.y = rc.bottom - rc.top;
-
-    //         // Примечание: если нужна рабочая область (без панели задач),
-    //         // используйте mi.rcWork вместо mi.rcMonitor
-    //         return res;
-    //     }
-
-    //     return res;
-    // }
     float get_scale_from_os() {
         // 1. Windows 10 (1607+) — точный DPI монитора, на котором находится окно
         if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
@@ -165,7 +140,6 @@ protected:
 };
 
 inline void backend_main_cycle() {
-
     MSG msg = {};
 
     while (!flgui::get_ctx()->_exit_request) {
@@ -192,8 +166,8 @@ inline void backend_main_cycle() {
         }
 
         {
-        //Measure g{"draw_frame"};
-        draw_frame(now);
+            // Measure g{"draw_frame"};
+            draw_frame(now);
         }
 
         if (!flgui::get_ctx()->_is_fps_unlimited) [[likely]] {

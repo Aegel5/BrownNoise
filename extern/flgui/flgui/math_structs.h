@@ -167,6 +167,8 @@ class RectI {
     int h = 0;
 };
 
+struct BoxF;
+
 class RectF {
    public:
     float x = 0;
@@ -368,6 +370,8 @@ class RectF {
 
         return RectF{x0, y0, std::max(0.0f, x1 - x0), std::max(0.0f, y1 - y0)};
     }
+
+    constexpr BoxF to_boxf() const noexcept;
 };
 
 struct BoxF {
@@ -379,9 +383,19 @@ struct BoxF {
         return inner_rect.x >= x && inner_rect.y >= y && inner_rect.xmax() <= x_end && inner_rect.ymax() <= y_end;
     }
     void clear() { *this = {}; }
-    BoxF() = default;
-    explicit BoxF(const RectF& r) : x(r.x), y(r.y), x_end(r.x + r.w), y_end(r.y + r.h) {}
+    constexpr BoxF intersect_with(const BoxF& b) const noexcept {
+        return BoxF{
+            std::max(x, b.x),
+            std::max(y, b.y),
+            std::min(x_end, b.x_end),
+            std::min(y_end, b.y_end)
+        };
+    }
 };
+
+constexpr BoxF RectF::to_boxf() const noexcept {
+    return BoxF{x, y, x + w, y + h};
+}
 
 inline void FLYTT_GUI_ASSERT_NO_FRACTION(const RectF& v) {
     FLYTT_GUI_ASSERT_NO_FRACTION(v.x);

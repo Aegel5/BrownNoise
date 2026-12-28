@@ -13,7 +13,7 @@ namespace detail {
 
 struct Area {
     RectF area;
-    RectF scissor;
+    BoxF scissor;
 
     uint8_t request_same;
 

@@ -41,9 +41,9 @@ class _string_with_buf {
 
     size_t align_to_16(size_t size) { return (size + 15) & ~15; }
 
-    void alloc_aligned(size_t min_len){
+    void alloc_aligned(size_t min_len) {
         // align as 16 for allocator quickness
-        min_len = align_to_16(min_len + 1);// null terminated
+        min_len = align_to_16(min_len + 1);  // null terminated
         m_ptr = new CharT[min_len];
         m_capacity = min_len - 1;
     }
@@ -176,8 +176,8 @@ class _string_with_buf {
 
     // ---------------------- API
 
-    CharT* data() { return m_ptr; }
-    const CharT* data() const { return m_ptr; }
+    const CharT* data() const noexcept { return m_ptr; }
+    CharT* data() noexcept { return m_ptr; }
     size_t size() const noexcept { return m_size; }
     CharT* begin() { return data(); }
     const CharT* begin() const { return data(); }

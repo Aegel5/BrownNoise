@@ -4,6 +4,7 @@
 #include "window_winapi.h"
 
 #include "../extern/lib-utils/clipboard/__get_str_win.h"
+#include "../extern/lib-utils/clipboard/__set_str_win.h"
 #include "../extern/lib-utils/string_conv.h"
 
 #include <windowsx.h>  // Важно! Здесь объявлены GET_X_LPARAM и GET_Y_LPARAM
@@ -19,6 +20,9 @@ namespace flgui {
 std::string Window_Winapi_Backend::bk_clipboard_get() {
     // return {};
     return GetClipboardTextWithRetry();
+}
+void Window_Winapi_Backend::bk_clipboard_set(std::string_view s){
+    SetClipboardTextWithRetry(s);
 }
 
 bool Window_Winapi_Viewport::_update_client_size() {
@@ -333,19 +337,19 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
             bool is_repeat = is_down && ((lParam & (1 << 30)) != 0);
 
             Event* ev = events.add(is_down ? Event::KeyDown : Event::KeyUp);
-            ev->key = to_key(static_cast<uint32_t>(wParam));  // Виртуальный код (VK_ESCAPE, 'A', 'W', VK_SPACE и т.д.)
-            ev->is_repeat = is_repeat;
+            ev->k.key = to_key(static_cast<uint32_t>(wParam));  // Виртуальный код (VK_ESCAPE, 'A', 'W', VK_SPACE и т.д.)
+            ev->k.is_repeat = is_repeat;
 
             // log1.push_back(std::format("key {}, down {}", wParam, is_down));
 
             // Модификаторы (если нужны сразу в событии)
-            ev->mods = 0;
+            ev->k.mods = 0;
             if ((GetKeyState(VK_CONTROL) & 0x8000) != 0)
-                ev->mods.add(Key::CTRL);
+                ev->k.mods.add(Key::CTRL);
             if ((GetKeyState(VK_SHIFT) & 0x8000) != 0)
-                ev->mods.add(Key::SHIFT);
+                ev->k.mods.add(Key::SHIFT);
             if ((GetKeyState(VK_MENU) & 0x8000) != 0)
-                ev->mods.add(Key::ALT);
+                ev->k.mods.add(Key::ALT);
 
             // Для WM_SYSKEYDOWN (например, F10 или Alt+клавиша) лучше передать управление дальше,
             // чтобы не сломать системные шорткаты вроде Alt+F4
@@ -356,9 +360,9 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
         }
         case WM_MOUSEMOVE: {
             Event* ev = events.add(Event::MouseMove);
-            ev->mouse_pos.x = GET_X_LPARAM(lParam);
-            ev->mouse_pos.y = GET_Y_LPARAM(lParam);
-            ev->viewport = ptr;  // Не забудьте заполнять viewport и здесь, если у вас мультиокна!
+            ev->m.mouse_pos.x = GET_X_LPARAM(lParam);
+            ev->m.mouse_pos.y = GET_Y_LPARAM(lParam);
+            ev->m.viewport = ptr;  // Не забудьте заполнять viewport и здесь, если у вас мультиокна!
             return 0;
         }
         case WM_MOUSEWHEEL: {
@@ -386,10 +390,10 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
                 ReleaseCapture();
 
             Event* ev = events.add(is_up ? Event::MouseUp : Event::MouseDown);
-            ev->mouseKey = (message == WM_LBUTTONUP || message == WM_LBUTTONDOWN) ? MouseKey::Left : MouseKey::Right;
-            ev->mouse_pos.x = GET_X_LPARAM(lParam);
-            ev->mouse_pos.y = GET_Y_LPARAM(lParam);
-            ev->viewport = ptr;
+            ev->m.mouseKey = (message == WM_LBUTTONUP || message == WM_LBUTTONDOWN) ? MouseKey::Left : MouseKey::Right;
+            ev->m.mouse_pos.x = GET_X_LPARAM(lParam);
+            ev->m.mouse_pos.y = GET_Y_LPARAM(lParam);
+            ev->m.viewport = ptr;
             return 0;
         }
         case WM_LBUTTONDBLCLK:
@@ -397,10 +401,10 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
             SetCapture(hwnd);  // Симметрично для будущего WM_*BUTTONUP
 
             Event* ev = events.add(Event::MouseDoubleClick);  // Ваш тип события
-            ev->mouseKey = (message == WM_LBUTTONDBLCLK) ? MouseKey::Left : MouseKey::Right;
-            ev->mouse_pos.x = GET_X_LPARAM(lParam);
-            ev->mouse_pos.y = GET_Y_LPARAM(lParam);
-            ev->viewport = ptr;
+            ev->m.mouseKey = (message == WM_LBUTTONDBLCLK) ? MouseKey::Left : MouseKey::Right;
+            ev->m.mouse_pos.x = GET_X_LPARAM(lParam);
+            ev->m.mouse_pos.y = GET_Y_LPARAM(lParam);
+            ev->m.viewport = ptr;
             return 0;
         }
         case WM_PAINT: {
@@ -425,8 +429,12 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
     }
 }
 
-bool Window_Winapi_Viewport::create_window(const char* title, int w, int h) {
-    const wchar_t CLASS_NAME[] = L"Blend2D_WinAPI_Class";
+bool Window_Winapi_Viewport::bk_initialize_window(std::string_view title_, int w, int h) {
+
+
+    auto title = string_conv::utf8_to_wstring(title_);
+
+    const wchar_t CLASS_NAME[] = L"_FLGUI_WinAPI_Class";
     HINSTANCE hInstance = GetModuleHandleW(nullptr);
 
     static bool class_registered = false;
@@ -444,13 +452,11 @@ bool Window_Winapi_Viewport::create_window(const char* title, int w, int h) {
     }
 
     // will scale on WM_CREATE message on high dpi
-    hwnd = CreateWindowExW(0, CLASS_NAME, L"Blend2D + WinAPI Color Output", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, w,
+    hwnd = CreateWindowExW(0, CLASS_NAME, title.c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, w,
                            h, NULL, NULL, hInstance, this);
 
     if (hwnd == NULL)
         return false;
-
-    bk_set_title(title);
 
     windowDC = GetDC(hwnd);
 

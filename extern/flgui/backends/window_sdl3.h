@@ -108,7 +108,7 @@ class Window_SDL3_Viewport : public ViewportBase {
    public:
     SDL_Window* window = nullptr;
 
-    virtual void bk_initialize_window(std::string_view title, int w, int h) override {
+    virtual bool bk_initialize_window(std::string_view title, int w, int h) override {
         clear();
 
         // Гарантируем наличие null-терминатора для C-функции SDL
@@ -117,7 +117,7 @@ class Window_SDL3_Viewport : public ViewportBase {
 
         if (!window) {
             SDL_Log("Can't create window: %s", SDL_GetError());
-            return;
+            return false;
         }
 
         if (auto* backend = get_backend_cast<Window_SDL3_Backend>()) {
@@ -128,6 +128,8 @@ class Window_SDL3_Viewport : public ViewportBase {
         float display_scale = SDL_GetWindowDisplayScale(window);
         float dens = SDL_GetWindowPixelDensity(window);
         setup_scale(display_scale > 0.0f ? display_scale : 1.0f);
+        
+        return true;
     }
 
     virtual void bk_text_input_start() override { SDL_StartTextInput(window); }

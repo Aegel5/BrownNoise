@@ -55,12 +55,12 @@ RectF Area::acquire_rect(VecF size) {
 
     res.set_size(size);
 
-    auto vp = get_ctx()->_cur_vp;
-    if (!vp->scis_is_active()) {
-        if (!scissor.is_contains(res)) {
-            vp->scis_set(scissor);
-        }
-    }
+    // auto vp = get_ctx()->_cur_vp;
+    // if (!vp->scis_is_active()) {
+    //     if (!scissor.is_contains(res)) {
+    //         vp->scis_set(scissor);
+    //     }
+    // }
 
     return res;
 }
@@ -111,28 +111,26 @@ RectF Area::acquire_rect(VecF size) {
 // }
 void AreaController::init_last(RectF rect, RectF scissRect, ScissorArea sciss) {
 
-    // todo - scissRect must be box
-    // work with logical sciss, rounding can do backend if it want.
-    // scissRect.shrink_to_integer();
-
-    get_ctx()->_cur_vp->scis_clear();  // clear old
+    //get_ctx()->_cur_vp->scis_clear();  // clear old
 
     auto& a = last();
     a.init(rect);
     if (areas.empty() || sciss == ScissorArea::exact) {
-        a.scissor = scissRect;
+        a.scissor = scissRect.to_boxf();
     } else if (sciss == ScissorArea::parent) {
-        a.scissor = prev().scissor;
+        a.scissor = prev().scissor; 
     } else {
-        a.scissor = scissRect.intersect_with(prev().scissor);
+        a.scissor = scissRect.to_boxf().intersect_with(prev().scissor); // do intersection
     }
+
+    get_ctx()->_cur_vp->bk_set_scissor(a.scissor);
 }
 void AreaController::pop() {
-    get_ctx()->_cur_vp->scis_clear();  // clear old
+    //get_ctx()->_cur_vp->scis_clear();  // clear old
     areas.pop_back();
 }
 void AreaController::clear() {
-    get_ctx()->_cur_vp->scis_clear();  // clear old
+    //get_ctx()->_cur_vp->scis_clear();  // clear old
     areas.clear();
 }
 }  // namespace detail

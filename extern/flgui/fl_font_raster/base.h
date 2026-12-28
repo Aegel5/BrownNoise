@@ -15,7 +15,7 @@
 
 namespace fl_font_raster {
 
-using TMemBuffer = libut_cnts::FastVectorRealloc<uint8_t>;
+using TMemBuffer = libut_conts::FastVectorRealloc<uint8_t>;
 
 inline uint16_t read_u16_be(const uint8_t* p) noexcept {
     return static_cast<uint16_t>((p[0] << 8) | p[1]);

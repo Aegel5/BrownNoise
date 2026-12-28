@@ -1,5 +1,9 @@
 #pragma once
 
+// TODO - REFACTOR THIS WITH HEAVY SIMPLIFICATION.
+// 1) FULL GET RID FROM OS API CALL
+// 2) MOVE TO STRING_VIEW + POSITION PARADIGM ON EACH LEVEL INSTEAD OF const char*
+
 #include <cstdint>
 #include <cwctype>
 #include <span>
