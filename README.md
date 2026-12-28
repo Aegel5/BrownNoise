@@ -11,7 +11,8 @@ Unlike naive white noise passed through a basic low-pass filter, the **Voss–Mc
 Alternatives:
 - https://github.com/rafaelmardojai/blanket
 
-<img width="752" height="537" alt="Снимок экрана_20261220_100627" src="https://github.com/user-attachments/assets/f902da77-e899-481b-a10b-7777c303b07c" />
+<img width="586" height="390" alt="изображение" src="https://github.com/user-attachments/assets/95b1dc8a-4913-43c3-9dfd-96970d96535e" />
+
 
 
 
