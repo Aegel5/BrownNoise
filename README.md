@@ -1,4 +1,4 @@
-# BrownNoise
+# VossNoise
 
 Brown noise generator written in C++ and miniaudio. Stereo sound supported!
 
