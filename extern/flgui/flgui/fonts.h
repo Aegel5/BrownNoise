@@ -4,6 +4,7 @@
 #include <string>
 #include <memory>
 #include <variant>
+#include <algorithm>
 
 namespace flgui {
 struct FontSource {
