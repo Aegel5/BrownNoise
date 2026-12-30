@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 #include <variant>
+#include <algorithm>
 
 #include "../extern/lib-utils/containers/fast_vector.h"
 
