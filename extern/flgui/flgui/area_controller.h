@@ -3,7 +3,7 @@
 #include <vector>
 #include "math_structs.h"
 
-#include "lib-utils/containers/fast_vector.h"
+#include "../extern/lib-utils/containers/fast_vector.h"
 
 namespace flgui {
 

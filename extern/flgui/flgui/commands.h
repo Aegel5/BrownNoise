@@ -4,7 +4,7 @@
 #include <new>
 #include <type_traits>
 #include <utility>
-#include "lib-utils/containers/fast_vector.h"
+#include "../extern/lib-utils/containers/fast_vector.h"
 #include "math_structs.h"
 
 namespace flgui {

@@ -6,7 +6,7 @@
 #include <string>
 #include <variant>
 
-#include "lib-utils/containers/fast_vector.h"
+#include "../extern/lib-utils/containers/fast_vector.h"
 
 namespace flgui {
 struct FontSource {
