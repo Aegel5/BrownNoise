@@ -82,19 +82,19 @@ class Table {
         next_draw_y = cur_draw_y = rect.y;
     }
     // void commit_row() {
-    //     max2(next_draw_y, area_cursor_pos_y());
+    //     max2(next_draw_y, area_get_cursor_pos_y());
     //     cur_draw_y = next_draw_y;
     // }
     void start_new_row(float height = -1) {
 #ifndef NDEBUG
         if (cur_row_h > 0.0f) {
-            auto row_h_by_drawing = area_cursor_pos_y() - cur_draw_y;
+            auto row_h_by_drawing = area_get_cursor_pos_y() - cur_draw_y;
             if (row_h_by_drawing - cur_row_h > 0.001f) {
                 assert(false && "was written more than requested");
             }
         }
 #endif
-        max2(next_draw_y, area_cursor_pos_y());
+        max2(next_draw_y, area_get_cursor_pos_y());
         cur_draw_y = next_draw_y;
         cur_row_h = height;
         area_pop_push(rect);  // restore clipping after cell drawing (for now just all)
@@ -111,7 +111,7 @@ class Table {
     bool start_column(int indx) {       // return visibility
         if (!columns[indx].is_visible)  // todo - check inside scissors
             return false;
-        max2(next_draw_y, area_cursor_pos_y());
+        max2(next_draw_y, area_get_cursor_pos_y());
         auto rc = rect;
         rc.set_pos_y_raw(cur_draw_y);
         rc.move_x_delt(columns[indx].startx);

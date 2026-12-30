@@ -5,7 +5,7 @@
 #include "../basic_cpp.h"
 
 #ifdef _WIN32
-#include "../win_include.h"
+#include "../win_include2.h"
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -57,7 +57,7 @@ std::error_code file_os::copy_file(std::string_view from,
 
     auto copy = [&]() {
         auto res = CopyFileExW(from_.c_str(), to_.c_str(),
-                               callback ? WinApiProgressRoutine : nullptr,  // Передаем прослойку, если callback задан
+                               WinApiProgressRoutine,  // Передаем прослойку, если callback задан
                                &callback,                                   // Передаем указатель на сам callback в lpData
                                &cancelFlag,  // Дополнительный флаг отмены (не используем, так как отменяем через callback)
                                !allow_rewrite ? COPY_FILE_FAIL_IF_EXISTS : 0);

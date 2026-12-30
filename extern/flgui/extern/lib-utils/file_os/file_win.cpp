@@ -1,22 +1,24 @@
 #include "file.h"
+#include "../string_conv.h"
+#include "../strings_collection/strings_collection.h"
 
 using std::string_view;
 
 #ifdef WIN32
-#include "../win_include.h"
+#include "../win_include2.h"
 
-static std::wstring _convert(std::string_view str) {
-    int size_needed = MultiByteToWideChar(65001, 0, str.data(), static_cast<int>(str.size()), nullptr, 0);
-    if (size_needed <= 0)
-        return L"";
-    std::wstring result(size_needed, L'\0');
-    MultiByteToWideChar(65001, 0, str.data(), static_cast<int>(str.size()), &result[0], size_needed);
-    return result;
+static wstring256z _convert(std::string_view str) {
+    return string_conv::utf8_to_wstring<wstring256z>(str);
 }
 
 File::Handle File::_open_r(string_view s) {
     HANDLE hFile =
         CreateFileW(_convert(s).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return (Handle)hFile;
+}
+File::Handle File::_open_attributes(string_view s) {
+    HANDLE hFile =
+        CreateFileW(_convert(s).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     return (Handle)hFile;
 }
 File::Handle File::_open_w(string_view s, bool allow_rewrite) {

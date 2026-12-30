@@ -167,6 +167,8 @@ class RectI {
     int h = 0;
 };
 
+struct BoxF;
+
 class RectF {
    public:
     float x = 0;
@@ -191,8 +193,8 @@ class RectF {
 
     // --------- GET 6 CHARS
 
-    float xmax() const { return x + w; }  // not including
-    float ymax() const { return y + h; }  // not including
+    float x_end() const { return x + w; }  // not including
+    float y_end() const { return y + h; }  // not including
 
     // ----------- SET X, Y, MOVE, RAW
     void move_x_delt(float v) { x += v; }
@@ -218,7 +220,7 @@ class RectF {
 
     void set_height(float v) { h = v; }
     void set_width(float v) { w = v; }
-    void set_ymax_checked(float v) {
+    void set_y_end_checked(float v) {
         if (v <= y)
             h = 0;
         else
@@ -242,17 +244,17 @@ class RectF {
 
     auto operator<=>(const RectF&) const = default;
 
-    bool is_contains(VecF pos) const { return pos.x >= x && pos.x < xmax() && pos.y >= y && pos.y < ymax(); }
+    bool is_contains(VecF pos) const { return pos.x >= x && pos.x < x_end() && pos.y >= y && pos.y < y_end(); }
     bool is_contains(RectF inner_rect) const {
-        return inner_rect.x >= x && inner_rect.y >= y && inner_rect.xmax() <= xmax() && inner_rect.ymax() <= ymax();
+        return inner_rect.x >= x && inner_rect.y >= y && inner_rect.x_end() <= x_end() && inner_rect.y_end() <= y_end();
     }
 
     inline RectF intersect_with(const RectF& b) noexcept {
         float res_x = std::max(x, b.x);
         float res_y = std::max(y, b.y);
 
-        float res_right = std::min(xmax(), b.xmax());
-        float res_bottom = std::min(ymax(), b.ymax());
+        float res_right = std::min(x_end(), b.x_end());
+        float res_bottom = std::min(y_end(), b.y_end());
 
         return from_start_end(res_x, res_y, res_right, res_bottom);
     }
@@ -363,11 +365,13 @@ class RectF {
     [[nodiscard]] inline RectF round_edges() {
         const float x0 = fl_round(x);
         const float y0 = fl_round(y);
-        const float x1 = fl_round(xmax());
-        const float y1 = fl_round(ymax());
+        const float x1 = fl_round(x_end());
+        const float y1 = fl_round(y_end());
 
         return RectF{x0, y0, std::max(0.0f, x1 - x0), std::max(0.0f, y1 - y0)};
     }
+
+    constexpr BoxF to_boxf() const noexcept;
 };
 
 struct BoxF {
@@ -376,12 +380,22 @@ struct BoxF {
     float x_end{};  // not including
     float y_end{};  // not including
     bool is_contains(const RectF& inner_rect) const {
-        return inner_rect.x >= x && inner_rect.y >= y && inner_rect.xmax() <= x_end && inner_rect.ymax() <= y_end;
+        return inner_rect.x >= x && inner_rect.y >= y && inner_rect.x_end() <= x_end && inner_rect.y_end() <= y_end;
     }
     void clear() { *this = {}; }
-    BoxF() = default;
-    explicit BoxF(const RectF& r) : x(r.x), y(r.y), x_end(r.x + r.w), y_end(r.y + r.h) {}
+    constexpr BoxF intersect_with(const BoxF& b) const noexcept {
+        return BoxF{
+            std::max(x, b.x),
+            std::max(y, b.y),
+            std::min(x_end, b.x_end),
+            std::min(y_end, b.y_end)
+        };
+    }
 };
+
+constexpr BoxF RectF::to_boxf() const noexcept {
+    return BoxF{x, y, x + w, y + h};
+}
 
 inline void FLYTT_GUI_ASSERT_NO_FRACTION(const RectF& v) {
     FLYTT_GUI_ASSERT_NO_FRACTION(v.x);

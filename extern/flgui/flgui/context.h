@@ -33,8 +33,12 @@ class CursorManager {
     void apply();
 
    public:
-    void start_frame() { requested_this_frame = {}; }
-    void end_frame() { apply(); }
+    void start_frame() { 
+        requested_this_frame = {}; 
+    }
+    void end_frame() { 
+        apply(); 
+    }
     void request(MouseCursorType c) {
         requested_this_frame = c;
         apply();
@@ -42,7 +46,7 @@ class CursorManager {
 };
 }  // namespace detail
 
-enum { ClText, ClWindowBg, ClButtonBg, ClInputBg, ClSliderBg, ClBorder, ClWndCaption, ClSelected, _ClEnd };
+enum { ClText, ClWindowBg, ClButtonBg, ClInputBg, ClSliderBg, ClBorder, ClWndCaption, ClItemSelected, ClTextSelection, _ClEnd };
 struct ClType {
     uint8_t v = 0;
     operator uint8_t() const { return v; }
@@ -64,8 +68,10 @@ inline std::string_view ClType_to_str(ClType t) {
             return "ClSliderBg";
         case ClWndCaption:
             return "ClWndCaption";
-        case ClSelected:
-            return "ClSelected";
+        case ClItemSelected:
+            return "ClItemSelected";
+        case ClTextSelection:
+            return "ClTextSelection";            
     }
     return "ClError";
 }
@@ -112,7 +118,6 @@ struct Context {
     std::string _last_text;
     detail::CursorManager _mouse_cursor;
     detail::AreaController _area_ctrl;
-    // std::vector<FontBasePtr> _fonts;
     FontManager _font_manager{};
     // FontBase* _current_font = nullptr;
     //  uint64_t _last_focus_id = 1;
@@ -146,13 +151,15 @@ struct Context {
         colors[ClSliderBg] = Color::from_argb32(0x7f1983e6);
         colors[ClBorder] = Color::from_argb32(0xffa37ec2);
         colors[ClWndCaption] = Color::from_argb32(0xffa2c754);
-        colors[ClSelected] = Color::from_argb32(0xff3287a8);
+        colors[ClItemSelected] = Color::from_argb32(0xff3287a8);
+        colors[ClTextSelection] = Color::from_argb32(0xff94bcd6);
     }
 
     // ------------
     std::vector<std::unique_ptr<ViewportBase>>& get_viewport_list() { return _vp_list.list; }
     ViewportBase* current_viewport();
     void start_frame() {
+        _mouse_cursor.start_frame();
         _hotkey_consume.clear();
         _mouse_state.frame_start();
         clear_text_input();
@@ -162,9 +169,11 @@ struct Context {
     }
 
     void end_frame() {
+        _mouse_cursor.end_frame();
         for (auto& h : _vp_list.list) {
             h->_impl_end_frame();
         }
+
     }
 
     void clear_text_input() { _last_text.clear(); }

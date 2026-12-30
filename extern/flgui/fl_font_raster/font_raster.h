@@ -32,25 +32,32 @@ struct GlyphInfo {
 
 template <class TFace = TFontFace>  // type must have FontFace* p->get_face() function
 class Font {
+    using KeyMap = uint64_t;
     TMemBuffer buffer_;
     ankerl::unordered_dense::map<uint64_t, CachedGlyph> glyph_cache_;
     std::vector<std::shared_ptr<TFace>> faces;
     ankerl::unordered_dense::map<uint32_t, CachedGlyph> error_glyphs_;
 
-    static uint64_t make_glyph_key(uint32_t cp, float scale, uint32_t phase) noexcept {
-        return (static_cast<uint64_t>(phase) << 62) | (static_cast<uint64_t>(cp) << 32) |
-               static_cast<uint64_t>(std::bit_cast<uint32_t>(scale));
+    static constexpr KeyMap make_glyph_key(uint32_t cp, float scale, uint32_t phase) noexcept {
+        uint64_t key = (static_cast<uint64_t>(cp & 0x1FFFFFu) << 32) |
+                       static_cast<uint64_t>(std::bit_cast<uint32_t>(scale));
+        if constexpr (g_use_phase) {
+            key |= (static_cast<uint64_t>(phase) << 62);
+        } else {
+            (void)phase;
+        }
+        return key;
     }
 
     const CachedGlyph& get_or_rasterize_glyph(uint32_t cp, float scale, uint32_t phase) {
-        const uint64_t key = make_glyph_key(cp, scale, phase);
+        const KeyMap key = make_glyph_key(cp, scale, phase);
 
         if (auto it = glyph_cache_.find(key); it != glyph_cache_.end()) {
             return it->second;
         }
 
         const float subpixel_shift_x = static_cast<float>(phase & 3u) * 0.25f;
-        auto [inserted_it, _] = glyph_cache_.emplace(key, rasterize_single_glyph(cp, scale, subpixel_shift_x));
+        auto [inserted_it, _] = glyph_cache_.emplace(key, rasterize_single_glyph(cp, scale, g_use_phase ? subpixel_shift_x : 0));
         return inserted_it->second;
     }
 
@@ -73,21 +80,19 @@ class Font {
         return buffer_.data() + glyph.buffer_offset;
     }
     CachedGlyph rasterize_single_glyph(uint32_t cp, float scale, float subpixel_shift_x) {
-
-        if(cp == '\t'){
+        if (cp == '\t') {
             int k = 0;
         }
 
-        if(cp == '\n' || cp == '\r'){
-            return get_or_create_error_glyph(scale); // consider as invalid
+        if (cp == '\n' || cp == '\r') {
+            return get_or_create_error_glyph(scale);  // consider as invalid
         }
 
         for (auto& f : faces) {
             TFontFace* face = f->get_face();
             if (auto res = face->try_rasterize(cp, scale, subpixel_shift_x, buffer_)) {
-
-                if(res->advance_scaled == 0){
-                    return get_or_create_error_glyph(scale); // consider as invalid
+                if (res->advance_scaled == 0) {
+                    return get_or_create_error_glyph(scale);  // consider as invalid
                 }
 
                 return *res;
@@ -160,7 +165,6 @@ class Font {
     }
 
     TextSize rasterize(std::string_view text, float scale, auto&& glyph_callback) {
-
         if (faces.empty() || text.empty() || scale <= 0.0f) {
             return {0, 0};
         }
@@ -182,7 +186,7 @@ class Font {
         while (string_conv::get_next_char(text, cp, pos)) {
             uint32_t phase = 0;
             int base_x;
-            if constexpr (g_is_freetype) {
+            if constexpr (!g_use_phase) {
                 base_x = (int)pen_x;  // freetype use hinting, so pen_x must be always integer
             } else {
                 // for stb we do subpixel rendering

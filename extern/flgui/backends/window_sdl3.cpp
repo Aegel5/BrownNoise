@@ -74,6 +74,11 @@ void process_sdl3_event(SDL_Event& event) {
             ev->k.key = event.key.scancode;  // we are compatibile with SDL3
             ev->k.is_repeat = event.key.repeat;
             ev->k.mods = 0;
+            // if(event.type == SDL_EVENT_KEY_DOWN){
+            //     if(event.key.scancode == Key::F1){
+            //         f1_cnt++;
+            //     }
+            // }
             if (event.key.mod & SDL_KMOD_CTRL) {
                 ev->k.mods.add(Key::CTRL);
             }

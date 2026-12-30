@@ -40,7 +40,7 @@ class Tabs {
     bool begin() {
         // reserve space for buttons
         auto h = mtrs_widget_fr_h();  // + scale_round(1.0f); // 1 - px for line
-        buttonsPos = area_cursor_pos();
+        buttonsPos = area_get_cursor_pos();
         area_set_cursor_y(buttonsPos.y + h);
         cur_index = -1;
         if(next_frame_active>=0){
@@ -53,7 +53,7 @@ class Tabs {
     bool item(std::string_view title) {
         cur_index++;
 
-        auto prev = area_cursor_pos();
+        auto prev = area_get_cursor_pos();
         // write button
         {
             area_set_cursor_pos(buttonsPos);
@@ -66,7 +66,7 @@ class Tabs {
                 }
             }
             flgui::same_line();
-            buttonsPos = area_cursor_pos();
+            buttonsPos = area_get_cursor_pos();
         }
         area_set_cursor_pos(prev);
 
@@ -89,11 +89,13 @@ class WidgetFocusable : public IWidgetFocusable {
     void focus() override;
     void unfocus() { focus_id = 0; }
     void set_focus(bool val = true) {
+        // todo: focus request for be independent for current window?
         if (val)
             focus();
         else
             unfocus();
     }
+
 };
 
 class TabFocusOrder {

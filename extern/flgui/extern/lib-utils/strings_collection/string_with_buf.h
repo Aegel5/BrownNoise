@@ -6,9 +6,13 @@
 #include <format>
 #include <memory>
 #include <string_view>
+#include <array>
 
 template <size_t SSO_LEN, class CharT = char, class SizeT = uint32_t>
 class _string_with_buf {
+
+    static_assert(SSO_LEN >= 1, "SSO_LEN must be at least 1 for null-terminator");
+
     using SV = std::basic_string_view<CharT>;
 
     CharT* m_ptr;
@@ -39,20 +43,20 @@ class _string_with_buf {
         data()[m_size] = 0;
     }
 
-    size_t align_to_16(size_t size) { return (size + 15) & ~15; }
+    void alloc_chunk_16(size_t min_len) {
+        size_t req_bytes = (min_len + 1) * sizeof(CharT);
+        size_t aligned_bytes = (req_bytes + 15) & ~size_t(15);
+        size_t count = aligned_bytes / sizeof(CharT);
 
-    void alloc_aligned(size_t min_len){
-        // align as 16 for allocator quickness
-        min_len = align_to_16(min_len + 1);// null terminated
-        m_ptr = new CharT[min_len];
-        m_capacity = min_len - 1;
+        m_ptr = new CharT[count];
+        m_capacity = count - 1;
     }
 
     // set exact new capacity
     template <bool isRelease = true, bool isCopy = true>
     void grow_exact_no_check(size_t min_len) {
         auto old_ptr = m_ptr;
-        alloc_aligned(min_len);
+        alloc_chunk_16(min_len);
         if constexpr (isCopy) {
             std::memcpy(m_ptr, old_ptr, m_size * sizeof(CharT));
             m_ptr[m_size] = 0;
@@ -81,6 +85,8 @@ class _string_with_buf {
 
     template <bool is_mem_move = false>
     auto assign_sv(SV sv) {
+        // If sv points inside this buffer, sv.size() <= capacity(),
+        // so grow_exact will never reallocate or free old_ptr.        
         grow_exact<true, false>(sv.size());
         if constexpr (is_mem_move) {
             std::memmove(m_ptr, sv.data(), sv.size() * sizeof(CharT));
@@ -98,7 +104,7 @@ class _string_with_buf {
 
     void construct_from_sv(SV sv) {
         if (sv.size() > AVALIABLE_LEN) {
-            alloc_aligned(sv.size());
+            alloc_chunk_16(sv.size());
         } else {
             m_capacity = AVALIABLE_LEN;
             m_ptr = buffer.data();
@@ -176,8 +182,8 @@ class _string_with_buf {
 
     // ---------------------- API
 
-    CharT* data() { return m_ptr; }
-    const CharT* data() const { return m_ptr; }
+    const CharT* data() const noexcept { return m_ptr; }
+    CharT* data() noexcept { return m_ptr; }
     size_t size() const noexcept { return m_size; }
     CharT* begin() { return data(); }
     const CharT* begin() const { return data(); }
@@ -188,7 +194,7 @@ class _string_with_buf {
     const CharT* c_str() const noexcept { return data(); }
     CharT back() const noexcept { return data()[size() - 1]; }
     CharT operator[](size_t index) const noexcept { return data()[index]; }
-    CharT& operator[](size_t index) noexcept { return const_cast<CharT&>(data()[index]); }
+    CharT& operator[](size_t index) noexcept { return data()[index]; }
     operator SV() const noexcept { return SV(data(), size()); }
     SV to_string_view() const { return (SV)(*this); }
 
@@ -203,13 +209,25 @@ class _string_with_buf {
         setup_size_z(m_size + 1);
     }
 
-    // DO NOT FILL ON GROW
-    void resize(size_t new_size) {
+    void resize_uninitialized(size_t new_size) {
         if (new_size == 0) {
             clear();
             return;
         }
         grow_exp(new_size);
+        setup_size_z(new_size);
+    }
+
+    void resize(size_t new_size, CharT ch = CharT{}) {
+        if (new_size == 0) {
+            clear();
+            return;
+        }
+        size_t old_size = size();
+        grow_exp(new_size);
+        if (new_size > old_size) {
+            std::fill_n(data() + old_size, new_size - old_size, ch);
+        }
         setup_size_z(new_size);
     }
 
@@ -236,12 +254,12 @@ class _string_with_buf {
 
     template <typename... Args>
     void format(std::format_string<Args...> fmt, Args&&... args) {
-        auto result = std::format_to_n(data(), capacity(), fmt, FORWARD(args)...);  // args here still not moved
-        if (result.size > capacity()) {
+        auto result = std::format_to_n(data(), capacity(), fmt, FORWARD(args)...);
+        if (static_cast<size_t>(result.size) > capacity()) {
             reserve(result.size);
-            result = std::format_to_n(data(), capacity(), fmt, FORWARD(args)...);  // args here still not moved
+            result = std::format_to_n(data(), capacity(), fmt, FORWARD(args)...);
         }
-        resize(std::min((size_t)result.size, capacity()));
+        setup_size_z(result.size);
     }
 
     template <typename T>

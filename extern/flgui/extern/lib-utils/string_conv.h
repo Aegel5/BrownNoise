@@ -1,5 +1,9 @@
 #pragma once
 
+// TODO - REFACTOR THIS WITH HEAVY SIMPLIFICATION.
+// 1) FULL GET RID FROM OS API CALL
+// 2) MOVE TO STRING_VIEW + POSITION PARADIGM ON EACH LEVEL INSTEAD OF const char*
+
 #include <cstdint>
 #include <cwctype>
 #include <span>
@@ -76,10 +80,14 @@ inline size_t utf8_to_w_span(std::string_view s, std::span<wchar_t> span) {
 }
 #endif
 
-inline void wstr_to_utf8(std::wstring_view str, auto& recevier) {
+inline void wstr_to_utf8(std::wstring_view str, auto& receiver) {
     auto size = utfw_calc_size(str);
-    recevier.resize(size);
-    utfw_to_span(str, recevier);
+    if constexpr (requires { receiver.resize_uninitialized(size); }) {
+        receiver.resize_uninitialized(size);
+    } else {
+        receiver.resize(size);
+    }
+    utfw_to_span(str, receiver);
 }
 inline std::string wstr_to_utf8(std::wstring_view str) {
     std::string res;
@@ -89,7 +97,11 @@ inline std::string wstr_to_utf8(std::wstring_view str) {
 
 void utf8_to_wstring(std::string_view str, auto& receiver) {
     auto size = utf8_calc_w_size(str);
-    receiver.resize(size);
+    if constexpr (requires { receiver.resize_uninitialized(size); }) {
+        receiver.resize_uninitialized(size);
+    } else {
+        receiver.resize(size);
+    }
     utf8_to_w_span(str, receiver);
 }
 

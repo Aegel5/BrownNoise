@@ -123,14 +123,18 @@ class ScrollAreaList : public flgui::ScrollArea {
         int end = std::min(start + elements_in_page + 1, size);
 
         if (setup_cursor_to_first_visible && start > 0) {
-            flgui::area_acquire({1, row_height * start});  // skip non visible rows on already pushed area
+            flgui::area_consume_space({1, row_height * start});  // skip non visible rows on already pushed area
         }
 
         return {start, end};
     }
     void end() {
-        // override base end() - we are need only pop, because we manually setup virtual in begin
+        // override base end() - we are need pop, because we manually setup virtual in begin
+        // also -> move cursor to parent area but never exceed max
+        auto cur_y = area_get_cursor_pos_y();
         area_pop();
+        area_set_cursor_y(std::min(cur_y, area_get_y_end()));
+
     }
 };
 

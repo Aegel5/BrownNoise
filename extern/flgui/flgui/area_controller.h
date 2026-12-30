@@ -3,6 +3,8 @@
 #include <vector>
 #include "math_structs.h"
 
+#include "lib-utils/containers/fast_vector.h"
+
 namespace flgui {
 
 // All coordinates ALWAYS in VIEWPORT coord system.
@@ -12,86 +14,142 @@ enum class ScissorArea { parent, exact, intersect_with_parent };
 namespace detail {
 
 struct Area {
+    enum class LineMode : uint8_t { NewLine, SameLineLR, SameLineRL };
+
     RectF area;
-    RectF scissor;
 
-    uint8_t request_same;
-
-    float y_same;
-    float y_next;
-    float x_sm_lr;
-    float x_sm_rl;
+   private:
+    LineMode mode = LineMode::NewLine;
+    float row_y = 0.0f;
+    float row_height = 0.0f;
+    float used_left = 0.0f;
+    float used_right = 0.0f;
 
    public:
-    RectF acquire_rect(VecF size);
-    // RectF consume_space(VecF size);
-    // bool request_draw_with_scissor(RectF& rect, bool pixel_snap);
-    void init(RectF rect);
-    void same_line() { request_same = 1; }
-    void same_line_rl() { request_same = 2; }
-    float get_avail_width() {
-        if (!request_same) {
-            return area.w;
-        } else {
-            if (request_same == 1) {
-                return std::max(0.0f, area.w - x_sm_lr);
-            } else {
-                return std::max(0.0f, area.w - x_sm_rl);
-            }
-        }
+    void init(const RectF& rect) {
+        area = rect;
+        mode = LineMode::NewLine;
+        row_y = area.y;
+        row_height = 0.0f;
+        used_left = 0.0f;
+        used_right = 0.0f;
     }
-    RectF get_avail();
-    VecF cursor_pos() {
-        VecF res;
-        if (!request_same) {
+
+    void same_line() { mode = LineMode::SameLineLR; }
+    void same_line_rl() { mode = LineMode::SameLineRL; }
+
+    RectF consume_space(VecF size) {
+        RectF res;
+        res.set_size(size);
+
+        if (mode == LineMode::NewLine) {
+            row_y += row_height;
+            row_height = size.y;
+            used_left = size.x;
+            used_right = 0.0f;
+
             res.x = area.x;
-            res.y = y_next;
-        } else {
-            res.y = y_same;
-            if (request_same == 1) {
-                res.x = area.x + x_sm_lr;
-            } else {
-                res.x = area.x;  // pos x can't be determinate!
-            }
+            res.y = row_y;
+            return res;
         }
+
+        res.y = row_y;
+        row_height = std::max(row_height, size.y);
+
+        if (mode == LineMode::SameLineLR) {
+            res.x = area.x + used_left;
+            used_left += size.x;
+        } else {
+            res.x = area.x_end() - used_right - size.x;
+            used_right += size.x;
+        }
+
+        mode = LineMode::NewLine;
         return res;
     }
-    // void set_cursor_y() {}
-    float cursor_pos_y() const { return y_next; }
-    void set_cursor_y(float y) {  // setup as LR (todo check RL?)
-        y_same = y_next = y;
-        x_sm_lr = x_sm_rl = 0;
-        request_same = 1;
+
+    float get_avail_width() const {
+        if (mode == LineMode::NewLine) {
+            return area.w;
+        }
+        return std::max(0.0f, area.w - used_left - used_right);
     }
-    void set_cursor_pos(VecF pos) {  // setup as LR (todo check RL?)
-        y_same = y_next = pos.y;
-        x_sm_lr = pos.x - area.x;
-        x_sm_rl = 0;
-        request_same = 1;
+
+    RectF get_avail() const {
+        RectF res;
+        if (mode == LineMode::NewLine) {
+            res.set_pos_x(area.x);
+            res.set_pos_y(row_y + row_height);
+            res.set_width(area.w);
+        } else {
+            res.set_pos_x(area.x + used_left);
+            res.set_pos_y(row_y);
+            res.set_width(std::max(0.0f, area.w - used_left - used_right));
+        }
+        res.set_y_end_checked(area.y_end());
+        return res;
     }
-    void move_cursor_y(float y_delt) {
-        y_next += y_delt;
-        y_same += y_delt;
+
+    VecF cursor_pos() const {
+        if (mode == LineMode::NewLine) {
+            return {area.x, row_y + row_height};
+        }
+        if (mode == LineMode::SameLineLR) {
+            return {area.x + used_left, row_y};
+        }
+        return {area.x_end() - used_right, row_y};
     }
+
+    float cursor_pos_y() const { return (mode == LineMode::NewLine) ? (row_y + row_height) : row_y; }
+
+    float get_y_end() const {
+        return area.y_end();
+    }
+
+    void set_cursor_x(float x) {
+        used_left = std::max(0.0f, x - area.x);
+        mode = LineMode::SameLineLR;
+    }
+
+    void set_cursor_y(float y) {
+        row_y = y;
+        row_height = 0.0f;
+    }
+
+    void set_cursor_pos(VecF pos) {
+        row_y = pos.y;
+        row_height = 0.0f;
+        used_left = std::max(0.0f, pos.x - area.x);
+        used_right = 0.0f;
+        mode = LineMode::SameLineLR;
+    }
+
+    void move_cursor_y(float delta_y) { row_y += delta_y; }
 };
 
 class AreaController {
-    std::vector<Area> areas;
+   public:
+    struct AreaItem : Area {
+        BoxF scissor;
+    };
+
+   private:
+   libut_conts::FastVectorRealloc<AreaItem> areas;
 
    public:
-    Area& prev() { return areas[areas.size() - 2]; }
-    Area& last() { return areas.back(); }
-    void init_last(RectF rect, RectF scissRect, ScissorArea sciss);
-    void push(RectF rect, ScissorArea sciss) {
+    AreaItem& prev() { return areas[areas.size() - 2]; }
+    AreaItem& last() { return areas.back(); }
+    void init_last(const RectF& rect, const RectF& scissRect, ScissorArea sciss);
+    void push(const RectF& rect, ScissorArea sciss) {
         areas.emplace_back();
         init_last(rect, rect, sciss);
     }
-    void push(RectF rect, RectF scis_rect, ScissorArea sciss) {
+    void push(const RectF& rect, const RectF& scis_rect, ScissorArea sciss) {
         areas.emplace_back();
         init_last(rect, scis_rect, sciss);
     }
     void pop();
-    void pop_push(RectF rect, ScissorArea sciss) { init_last(rect, rect, sciss); }
+    void pop_push(const RectF& rect, ScissorArea sciss) { init_last(rect, rect, sciss); }
     void clear();
 };
 }  // namespace detail

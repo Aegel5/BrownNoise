@@ -1,9 +1,12 @@
 #pragma once
 
+#include <algorithm>
+#include <memory>
 #include <span>
 #include <string>
-#include <memory>
 #include <variant>
+
+#include "lib-utils/containers/fast_vector.h"
 
 namespace flgui {
 struct FontSource {
@@ -29,7 +32,7 @@ struct FontSource {
     FontSource(std::span<const uint8_t> data, int size = 0, bool copy = false) : source(Memory{data, copy}), base_size(size) {}
 };
 
-class FontFaceBase { // Immutable, shared.
+class FontFaceBase {  // Immutable, shared.
    public:
     virtual ~FontFaceBase() = default;
     template <class T>
@@ -39,7 +42,7 @@ class FontFaceBase { // Immutable, shared.
 };
 using FontFaceShared = std::shared_ptr<FontFaceBase>;
 
-class FontBase { // Actual chain of faces + glyph cache
+class FontBase {  // Actual chain of faces + glyph cache
    public:
     virtual ~FontBase() = default;
     virtual void bk_append_face(FontFaceShared fontface) {}
@@ -51,7 +54,7 @@ class FontBase { // Actual chain of faces + glyph cache
 using FontBasePtr = std::unique_ptr<FontBase>;
 
 struct FontManager {
-    std::vector<FontBasePtr> fonts;
+    libut_conts::FastVectorRealloc<FontBasePtr> fonts;  // use fast vector to minimize memory in context
     FontBase* _current = nullptr;
 
     bool is_exists(const FontBase* font) const {
@@ -79,7 +82,12 @@ struct FontManager {
         if (_current == font) {
             _current = fonts.front().get();
         }
-        std::erase_if(fonts, [font](const FontBasePtr& p) { return p.get() == font; });
+        for (uint32_t i = 1; i < fonts.size(); ++i) {
+            if (fonts[i].get() == font) {
+                fonts.remove_at_unordered(i);
+                break;
+            }
+        }
     }
 };
 }  // namespace flgui

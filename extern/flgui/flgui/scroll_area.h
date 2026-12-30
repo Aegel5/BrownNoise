@@ -53,7 +53,7 @@ class ScrollArea {
         push_virtual();        
     }
     void end() {
-        set_virtual_h(area_cursor_pos_y() - virtual_area.y); // setup actual drawned height each frame
+        set_virtual_h(area_get_cursor_pos_y() - virtual_area.y); // setup actual drawned height each frame
         area_pop();
     }
 

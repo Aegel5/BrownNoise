@@ -1,6 +1,6 @@
 
 #ifdef _WIN32
-#include "../win_include.h"
+#include "../win_include2.h"
 
 #include <iostream>
 #include <queue>
@@ -36,7 +36,7 @@ class FolderWatcher::Impl {
         return {};
     }
 
-    void ProcessBuffer(std::move_only_function<void(FolderChange&)> func) {
+    void ProcessBuffer(FunctionRef<void(FolderChange&)> func) {
         size_t offset = 0;
         while (true) {
             // Обязательно проверяем, чтобы offset не вылетел за границы буфера (безопасность!)
@@ -109,7 +109,7 @@ class FolderWatcher::Impl {
 
         return request_next_change();
     }
-    std::error_code consume_updates(std::move_only_function<void(FolderChange&)> func) {
+    std::error_code consume_updates(FunctionRef<void(FolderChange&)> func) {
         // Проверяем, завершилась ли асинхронная операция Windows
         if (HasOverlappedIoCompleted(&overlapped)) {
             DWORD bytesTransferred = 0;
@@ -131,7 +131,7 @@ class FolderWatcher::Impl {
 
 FolderWatcher::FolderWatcher() : pimpl(std::make_unique<Impl>()) {}
 FolderWatcher::~FolderWatcher() = default;
-std::error_code FolderWatcher::consume_updates(std::move_only_function<void(FolderChange&)> func) {
+std::error_code FolderWatcher::consume_updates(FunctionRef<void(FolderChange&)> func) {
     return pimpl->consume_updates(std::move(func));
 }
 void FolderWatcher::clear() {

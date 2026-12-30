@@ -1,10 +1,9 @@
 #pragma once
 
-#include "SDL3/SDL.h"
 #include "../flgui/flgui.h"
+#include "SDL3/SDL.h"
 #include "render_flcanvas.h"
 #include "window_sdl3.h"
-
 
 namespace flgui {
 
@@ -16,10 +15,9 @@ class SDL3_FlCanvas_Viewport : public Render_FlCanvas_Viewport<Window_SDL3_Viewp
         int surf_w = surface->w;
         int surf_h = surface->h;
         int surf_stride = surface->pitch / 4;  // Длина строки в БАЙТАХ (не в пикселях!)
-        uint32_t* surf_buff = static_cast<uint32_t*>(surface->pixels);        
+        uint32_t* surf_buff = static_cast<uint32_t*>(surface->pixels);
 
-        assert(surface->format == SDL_PIXELFORMAT_XRGB8888 || 
-            surface->format == SDL_PIXELFORMAT_ARGB8888);        
+        assert(surface->format == SDL_PIXELFORMAT_XRGB8888 || surface->format == SDL_PIXELFORMAT_ARGB8888);
 
         if (canvas.data() == surface->pixels && surf_w == canvas.get_width() && surf_h == canvas.get_height()) {
             return;
@@ -32,7 +30,6 @@ class SDL3_FlCanvas_Viewport : public Render_FlCanvas_Viewport<Window_SDL3_Viewp
 class SDL3_Flcanvas_Backend : public Render_FlCanvas_Backend<Window_SDL3_Backend> {
    public:
     bool bk_init() override {
-        
         // Разрешить сон экрана (по умолчанию "0" — блокирует)
         SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
 
@@ -94,21 +91,23 @@ inline void backend_main_cycle() {
             // ----- WAIT NEXT EVENT
 
             if (!flgui::get_ctx()->_is_fps_unlimited) [[likely]] {
-                if (flgui::get_ctx()->events.empty() && flgui::get_ctx()->_need_frame_time_point_ticks > now) {
-                    // We do not have any reason to redrawing, so wait for next event, request or timer
-                    auto next_time_point = std::min(get_ctx()->_need_frame_time_point_ticks, timers.get_next_time_point());
-                    auto to_wait = next_time_point - now;
-                    auto to_wait_ms = to_wait / flgui::_ticks_per_ms;
-                    if (to_wait_ms > 0) {
-                        SDL_WaitEventTimeout(nullptr, to_wait_ms);
+                auto next_request_point = flgui::get_ctx()->_need_frame_time_point_ticks;
+                if (flgui::get_ctx()->events.empty() && next_request_point > now) {
+                    auto next_time_point = std::min(next_request_point, timers.get_next_time_point());
+                    if (next_time_point > now) {
+                        auto to_wait = next_time_point - now;
+                        auto to_wait_ms = to_wait / flgui::_ticks_per_ms;
+                        if (to_wait_ms > 0) {
+                            SDL_WaitEventTimeout(nullptr, static_cast<Sint32>(to_wait_ms));
+                            continue;
+                        }
                     }
-                    continue;
                 }
             }
 
-            // ----- RENDER
 
-            draw_frame(now);
+            // ----- RENDER
+            draw_frame(now);         
         }
     }();
 }

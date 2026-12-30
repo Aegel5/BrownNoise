@@ -5,7 +5,7 @@
 
 #include "../string_conv.h"
 
-bool native_process::run_process_forget(std::span<std::string> args, std::string_view working_dir) {
+bool native_process::run_process_forget(const ProcessArgs& args, std::string_view working_dir) {
     if (args.empty()) return false;
 
     STARTUPINFOW si = { sizeof(si) };
@@ -14,15 +14,17 @@ bool native_process::run_process_forget(std::span<std::string> args, std::string
     std::wstring cmd_line;
     
     // Оптимизация: резервируем память одним куском, чтобы избежать реалокаций
+    auto argv = args.get_all_sv_z();
+
     size_t total_reserve = 0;
-    for (const auto& arg : args) {
+    for (const auto& arg : argv) {
         total_reserve += arg.size() + 3; // +3 под возможные кавычки и пробел
     }
     cmd_line.reserve(total_reserve);
 
     // Собираем аргументы напрямую в cmd_line
-    for (size_t i = 0; i < args.size(); ++i) {
-        const std::string& arg = args[i];
+    for (int i = -1; const auto& arg : argv) {
+        i++;
 
         // Проверяем, нужен ли охват кавычками (есть пробел и кавычек ещё нет)
         bool need_quotes = (arg.find(' ') != std::string::npos) && 

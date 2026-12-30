@@ -13,7 +13,7 @@
 #include "widgets.h"
 #include "text_input.h"
 
-
+#include "commands.h"
 
 namespace flgui{
 
@@ -27,8 +27,8 @@ namespace flgui{
     }    
     
     template <typename T>
-    T* _impl_wnd_append(ViewportBase* vp) {
-        
+    T* _impl_wnd_append() {
+        auto vp = get_ctx()->current_viewport();
         auto& list = vp->win_list();
         auto ptr = new T();
         list.emplace_back(ptr);
@@ -38,10 +38,8 @@ namespace flgui{
     }
 
     template <typename T>
-    T* wnd_create_new(ViewportBase* vp = {}) {
-        if(vp == 0){
-            vp = get_ctx()->current_viewport();
-        }
+    T* wnd_create_new() {
+        auto vp = get_ctx()->current_viewport();
         int id = 1;
         auto& list = vp->win_list();
         for (const auto& wnd : list) {
@@ -50,16 +48,14 @@ namespace flgui{
             }
         }
 
-        auto* r = _impl_wnd_append<T>(vp);
+        auto* r = _impl_wnd_append<T>();
         r->_set_id(id);
         return r;
     }
 
     template <typename T>
-    T* wnd_get_or_null(ViewportBase* vp = {}) {    
-        if(vp == 0){
-            vp = get_ctx()->current_viewport();
-        }           
+    T* wnd_get_or_null() {    
+        auto vp = get_ctx()->current_viewport();
         auto& list = vp->win_list();
         for (const auto& wnd : list) {
             if (_impl_wnd_check_same_type<T>(wnd.get())) {
@@ -70,13 +66,17 @@ namespace flgui{
     }
 
     template <typename T>
-    T* wnd_create_or_get(ViewportBase* vp = {}) {
-        if(vp == 0){
-            vp = get_ctx()->current_viewport();
-        }           
-        auto* r = wnd_get_or_null<T>(vp);
-        return r ? r : _impl_wnd_append<T>(vp);
-    }    
+    T* wnd_create_or_get() {
+        auto* r = wnd_get_or_null<T>();
+        return r ? r : _impl_wnd_append<T>();
+    }  
+    
+    template <typename T>
+    std::pair<T*, bool> wnd_create_or_get2() { // check was created
+        auto* r = wnd_get_or_null<T>();
+        if(r) return std::pair(r, false);
+        return std::pair(_impl_wnd_append<T>(), true);
+    }      
 
     inline ViewportBase* vp_create_add_to_manager(std::string_view title, int w, int h){
         auto ptr = get_backend()->bk_create_viewport();
@@ -86,3 +86,5 @@ namespace flgui{
         return res;
     }
 }
+
+//inline int f1_cnt = 0;

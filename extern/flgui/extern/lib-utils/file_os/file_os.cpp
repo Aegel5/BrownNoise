@@ -46,7 +46,7 @@ static bool check_win_fix_path_case(std::string_view path, string256z* new_path 
     }
 
     wstring256z result_buffer;
-    result_buffer.resize(size);
+    result_buffer.resize_uninitialized(size);
     // Второй вызов — заполняем буфер реальным путем с правильным регистром
     size = GetLongPathNameW(wp.c_str(), result_buffer.data(), size);
     if (size <= 0) {

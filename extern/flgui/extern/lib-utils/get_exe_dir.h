@@ -3,14 +3,18 @@
 #include <cstddef>
 #include <string>
 
+
 #if defined(_WIN32)
 #include "string_conv.h"
 #if defined(_MSC_VER)
 #pragma comment(lib, "kernel32.lib")
 #endif
+
+struct HINSTANCE__; // точный тип HMODULE из WinAPI
+
 extern "C" {
     __declspec(dllimport) unsigned long __stdcall GetModuleFileNameW(
-        void* hModule,
+        HINSTANCE__* hModule,
         wchar_t* lpFilename,
         unsigned long nSize
     );

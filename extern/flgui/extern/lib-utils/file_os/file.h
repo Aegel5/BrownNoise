@@ -12,6 +12,7 @@ class File{
     static constexpr Handle bad_handle = -1;
 #endif
     static Handle _open_r(std::string_view s);
+    static Handle _open_attributes(std::string_view s);
     static Handle _open_w(std::string_view s, bool allow_rewrite);
     static void _close(Handle h);
     unique_res<Handle, decltype([](auto h){_close(h);}), bad_handle> handle;
@@ -22,6 +23,9 @@ public:
     static File open_r(std::string_view s){
         return File {_open_r(s)};
     }
+    static File open_attr(std::string_view s){
+        return File {_open_attributes(s)};
+    }    
     static File open_w(std::string_view s, bool allow_rewrite = true){
         return File {_open_w(s, allow_rewrite)};
     }    

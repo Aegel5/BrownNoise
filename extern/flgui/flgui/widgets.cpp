@@ -7,7 +7,7 @@ namespace flgui {
 
 std::optional<float> _draw_sld(float& drag_offset, bool& clicked, std::string_view text, float prc) {
     auto x = std::max(area_avail().w, mtrs_widget_fr_h() * 4);
-    auto rect = area_acquire({x, mtrs_widget_fr_h()});
+    auto rect = area_consume_space({x, mtrs_widget_fr_h()});
 
     rect.shrink(mtrs_widget_pad());
 

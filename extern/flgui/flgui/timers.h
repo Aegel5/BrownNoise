@@ -1,5 +1,5 @@
-#include <chrono>
 #include <functional>
+#include <limits>
 #include <queue>
 #include <vector>
 
@@ -13,8 +13,8 @@ class Timers {
 
    private:
     struct TimerTask {
-        int id;              // Уникальный ID таймера
-        TimeTicks trigger_time;  // Абсолютное время срабатывания (на основе SDL_GetTicks)
+        int id;                  // Уникальный ID таймера
+        TimeTicks trigger_time;  // Абсолютное время срабатывания
         TimeTicks interval;      // Интервал повторения (0, если одноразовый)
         TimerCallback callback;
 
@@ -29,38 +29,38 @@ class Timers {
    public:
     // Добавить новый таймер (возвращает его уникальный ID)
     int add(int delay_ms, bool periodic, TimerCallback cb) {
-        delay_ms = ticks_from_ms(delay_ms);
+        TimeTicks delay_ticks = ticks_from_ms(delay_ms);
         int id = ++next_id_;
-        TimeTicks trigger = now_ticks() + delay_ms;
-        TimeTicks interval = periodic ? delay_ms : 0;
+        TimeTicks trigger = now_ticks() + delay_ticks;
+        TimeTicks interval = periodic ? delay_ticks : 0;
         tasks_.push(TimerTask{id, trigger, interval, std::move(cb)});
         return id;
     }
 
-    TimeTicks get_next_time_point(){
-        if(tasks_.empty()){
+    // Возвращает время ближайшего срабатывания (или max, если таймеров нет)
+    TimeTicks get_next_time_point() const {
+        if (tasks_.empty()) {
             return std::numeric_limits<TimeTicks>::max();
         }
-        return 0;
+        return tasks_.top().trigger_time;
     }
 
     // Выполняет все созревшие на данный момент таймеры
     void process_all(TimeTicks now) {
-        // Проверяем вершину кучи, пока там находятся просроченные таймеры
         while (!tasks_.empty() && tasks_.top().trigger_time <= now) {
-            // Извлекаем задачу (перемещаем, чтобы не копировать std::function)
             TimerTask task = std::move(const_cast<TimerTask&>(tasks_.top()));
             tasks_.pop();
 
-            // Выполняем коллбэк (строго в текущем главном потоке)
-            if (task.callback) {
-                task.callback();
+            if (!task.callback) {
+                continue;
             }
 
-            // Если таймер периодический, рассчитываем его новое абсолютное время
-            // и возвращаем обратно в очередь (сложность O(log N))
+            // Выполняем коллбэк (строго в текущем главном потоке)
+            task.callback();
+
+            // Если таймер периодический, возвращаем обратно в очередь
             if (task.interval > 0) {
-                task.trigger_time = now + task.interval;  // Смещение вперед
+                task.trigger_time = now + task.interval;
                 tasks_.push(std::move(task));
             }
         }
@@ -68,4 +68,5 @@ class Timers {
 
     bool empty() const { return tasks_.empty(); }
 };
+
 }  // namespace flgui

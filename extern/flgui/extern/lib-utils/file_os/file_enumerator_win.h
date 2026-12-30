@@ -4,7 +4,7 @@
 #include <chrono>
 #include <system_error>
 
-#include "../win_include.h"
+#include "../win_include2.h"
 #include "../string_conv.h"
 #include "../strings_collection/strings_collection.h"
 #include "../unique_res.h"
@@ -98,5 +98,7 @@ class EnumeratorFile {
     auto last_write_time() { return convert_filetime_to_chrono(_data.ftLastWriteTime); }
     auto creation_time() { return convert_filetime_to_chrono(_data.ftCreationTime); }
     FileTime change_time() { return {}; } // do not have this info on windows
-    uint64_t get_size() const { return (static_cast<unsigned long long>(_data.nFileSizeHigh) << 32) | _data.nFileSizeLow; }
+    uint64_t get_size() const { 
+        return (static_cast<unsigned long long>(_data.nFileSizeHigh) << 32) | _data.nFileSizeLow; 
+    }
 };

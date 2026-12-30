@@ -19,7 +19,7 @@ class BaseWnd;
 struct _BaseWndDeleter {  // do not use lambda because of gcc bug internal linkage
     template <typename T>
     void operator()(T* w) const {
-        w->on_close();
+        w->on_destroy();
         delete w;
     }
 };
@@ -34,24 +34,24 @@ class ViewportBase {
     bool is_requst_text_this_frame = false;
     bool is_text_capture_active = false;
 
-    bool scis_act = false;
+    //bool scis_act = false;
 
-    // ----------- SCISSOR API
-   public:
-    void scis_set(RectF rect) {
-        scis_act = true;
-        // currently the scissor is always integer for simpifyity.
-        // maybe some time we add some option to it
-        rect.shrink_to_integer();
-        bk_set_scissor(rect);
-    }
-    bool scis_is_active() const { return scis_act; }
-    void scis_clear() {
-        if (scis_act) {
-            bk_clear_scissor();
-            scis_act = false;
-        }
-    }
+    // ----------- SCISSOR API (moved to backend responsobilyty)
+//    public:
+//     void scis_set(RectF rect) {
+//         scis_act = true;
+//         // currently the scissor is always integer for simpifyity.
+//         // maybe some time we add some option to it
+//         rect.shrink_to_integer();
+//         bk_set_scissor(rect);
+//     }
+//     bool scis_is_active() const { return scis_act; }
+//     void scis_clear() {
+//         if (scis_act) {
+//             bk_clear_scissor();
+//             scis_act = false;
+//         }
+//     }
 
     // -------- INTERNAL API
    public:
@@ -89,17 +89,17 @@ class ViewportBase {
     //         color.set_invisible();
     //     return _bk_text_draw_and_measure(pos, text, color);
     // }
-    void bk_text_draw(VecF pos, std::string_view text, Color color) {
+    VecF bk_text_draw(VecF pos, std::string_view text, Color color) {
         if (!is_frame_draw_enabled())
-            return;
+            return {};
         // FLYTT_GUI_ASSERT_NO_FRACTION(pos);
-        _bk_text_draw_and_measure(pos, text, color, false);
+        return _bk_text_draw_and_measure(pos, text, color, false);
     }
-    void bk_text_draw_last(VecF pos, Color color) {
+    VecF bk_text_draw_last(VecF pos, Color color) {
         if (!is_frame_draw_enabled())
-            return;
+            return {};
         // FLYTT_GUI_ASSERT_NO_FRACTION(pos);
-        _bk_text_draw_and_measure(pos, {}, color, true);
+        return _bk_text_draw_and_measure(pos, {}, color, true);
     }
     virtual VecF bk_text_measure(std::string_view text) {
         auto res = _bk_text_draw_and_measure({}, text, {}, false);
@@ -113,7 +113,7 @@ class ViewportBase {
         _bk_draw_texture(texture, pos);
     }
 
-    void bk_set_scissor(const RectF& rect) {
+    void bk_set_scissor(const BoxF& rect) {
         if (!is_frame_draw_enabled())
             return;
         // FLYTT_GUI_ASSERT_NO_FRACTION(rect);
@@ -132,12 +132,12 @@ class ViewportBase {
     virtual float bk_text_measure_h() { return {}; }
     // to override
    private:
-    virtual void _bk_clear_scissor() {}
     virtual void _bk_draw_border(const RectF& rect, Color color, float border_width, float round_corner) {}
     virtual VecF _bk_text_draw_and_measure(VecF pos, std::string_view text, Color color, bool use_last_text_cache) { return {}; }
     virtual void _bk_draw_texture(TextureHandle texture, VecF pos) {}
     virtual void _bk_fill_color(const RectF& rect, Color color, float round_corner) {}
-    virtual void _bk_set_scissor(const RectF& rect) {}
+    virtual void _bk_clear_scissor() {}    
+    virtual void _bk_set_scissor(const BoxF& rect) {}
     virtual void _bk_clear_canvas(Color color) {}
 
    public:
@@ -146,15 +146,14 @@ class ViewportBase {
     virtual int bk_text_nearest_byte_offset_to_x(std::string_view text, float x_pos) { return {}; }
     virtual void bk_text_input_start() {}
     virtual void bk_text_input_stop() {}
-    virtual void bk_set_mouse_cursor(MouseCursorType type) {}  // todo - move to backend
     virtual VecI bk_get_viewport_size() { return {}; }
     virtual void bk_set_title(std::string_view text) {}
     virtual void bk_set_vp_pos(VecI pos) {};
     virtual void bk_start_frame() {}
     virtual void bk_end_frame() {}
-    virtual void bk_initialize_window(std::string_view title, int w, int h) {}
+    virtual bool bk_initialize_window(std::string_view title, int w, int h) {return {};}
     // virtual float bk_get_scale_from_os() {return 1.0f;}
-
+ 
    public:
     RectF bk_get_area() {
         auto sz = bk_get_viewport_size();

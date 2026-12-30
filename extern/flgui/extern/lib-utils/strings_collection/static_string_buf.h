@@ -112,6 +112,11 @@ public:
         return m_length;
     }
 
+    const char* data() const noexcept { return m_data.data(); }
+    char* data() noexcept { return m_data.data(); }    
+
+    size_t size() const noexcept { return m_length; }
+
     constexpr std::size_t capacity() const noexcept {
         return AvailableLen; 
     }

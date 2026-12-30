@@ -21,25 +21,16 @@ namespace flgui {
 
 // ------- PROXY CURSOR CTRL
 
-inline RectF area_acquire(VecF size) {  // always success! event if after area bounds
-    return get_ctx()->_area_ctrl.last().acquire_rect(size);
+inline RectF area_consume_space(VecF size) {  // always success! event if after area bounds
+    return get_ctx()->_area_ctrl.last().consume_space(size);
 }
-// inline std::optional<RectF> area_consume_space_and_draw(VecF size, VecF padding, bool pixel_snap=true){
-//     auto& area = get_ctx()->_area_ctrl.last();
-//     auto rect = area.consume_space(size);
-//     rect.shrink(padding);
-//     if(!area.request_draw_with_scissor(rect, pixel_snap)){
-//         return {};
-//     }
-//     return rect;
-// }
 inline RectF area_avail() {
     return get_ctx()->_area_ctrl.last().get_avail();
 }
 inline float area_avail_width() {
     return get_ctx()->_area_ctrl.last().get_avail_width();
 }
-inline VecF area_cursor_pos() {
+inline VecF area_get_cursor_pos() {
     return get_ctx()->_area_ctrl.last().cursor_pos();
 }
 inline void area_set_cursor_pos(VecF pos) {
@@ -48,30 +39,34 @@ inline void area_set_cursor_pos(VecF pos) {
 inline void area_set_cursor_y(float y){
     get_ctx()->_area_ctrl.last().set_cursor_y(y);
 }
+inline void area_set_cursor_x(float x){
+    get_ctx()->_area_ctrl.last().set_cursor_x(x);
+}
 inline void area_move_cursor_y(float y_delt){
     get_ctx()->_area_ctrl.last().move_cursor_y(y_delt);
 }
-inline void area_push(RectF rect, ScissorArea scissor = ScissorArea::parent) {
+inline void area_push(const RectF& rect, ScissorArea scissor = ScissorArea::parent) {
     return get_ctx()->_area_ctrl.push(rect, scissor);
 }
-inline void area_push(RectF rect, RectF sciss_rect, ScissorArea scissor = ScissorArea::parent) {
+inline void area_push(const RectF& rect, const RectF& sciss_rect, ScissorArea scissor = ScissorArea::parent) {
     return get_ctx()->_area_ctrl.push(rect, sciss_rect, scissor);
 }
 inline void area_pop() {
     return get_ctx()->_area_ctrl.pop();
 }
-inline float area_cursor_pos_y() {
+inline float area_get_cursor_pos_x() {
+    return area_get_cursor_pos().x;
+}
+inline float area_get_cursor_pos_y() {
     return get_ctx()->_area_ctrl.last().cursor_pos_y();
 }
-inline void area_pop_push(RectF rect, ScissorArea scissor = ScissorArea::parent) {
+inline float area_get_y_end() {
+    return get_ctx()->_area_ctrl.last().get_y_end();
+}
+inline void area_pop_push(const RectF& rect, ScissorArea scissor = ScissorArea::parent) {
     return get_ctx()->_area_ctrl.pop_push(rect, scissor);
 }
-// inline VecF area_pos() {
-//     return get_ctx()->_cursor_ctrl.pos();
-// }
-// inline VecF area_size() {
-//     return get_ctx()->_cursor_ctrl.size();
-// }
+
 inline void same_line() {
     return get_ctx()->_area_ctrl.last().same_line();
 }
@@ -156,7 +151,7 @@ inline void exit_request(){
 inline void text(std::string_view s) {
     auto sz = canvas_text_measure(s);
     sz += mtrs_widget_pad().mult(2);
-    auto r = area_acquire(sz);
+    auto r = area_consume_space(sz);
     canvas_text_draw_last(r.get_pos() + mtrs_widget_pad());
 }
 
@@ -173,9 +168,15 @@ void text_format(std::format_string<Args...> fmt, Args&&... args) {
     text(buf);
 }
 
+template <size_t SIZE = 64, typename... Args>
+void text_format_align_as_fr(std::format_string<Args...> fmt, Args&&... args) {
+    MtrsScopeAlignAsFr _s;
+    text_format(fmt, std::forward<Args>(args)...);    
+}
+
 inline void image_with_pad(TextureHandle texture, VecF sz){
     sz += mtrs_widget_pad().mult(2);
-    auto r = area_acquire(sz);
+    auto r = area_consume_space(sz);
     auto pos = r.get_pos() + mtrs_widget_pad();
     canvas_texture(texture, pos);
 }
@@ -183,7 +184,7 @@ inline void image_with_pad(TextureHandle texture, VecF sz){
 inline bool button(std::string_view s) {
 
     auto text_w = canvas_text_measure(s).x;
-    auto rect = area_acquire({mtrs_widget_fr_x(text_w), mtrs_widget_fr_h()});
+    auto rect = area_consume_space({mtrs_widget_fr_x(text_w), mtrs_widget_fr_h()});
 
     rect.shrink(mtrs_widget_pad());
     canvas_color_round_wdg(rect, get_color(ClButtonBg));
@@ -202,32 +203,42 @@ inline void separator(){
 
 }
 
-// todo - somethink better
-inline bool check_box(std::string_view s, bool& val){
+inline bool check_box(std::string_view s, bool& val) {
     bool res = false;
 
-    auto pad =  mtrs_widget_pad();
-    auto sz = canvas_text_measure(s);
-    auto full_sz = sz;
-    full_sz.x += sz.y + pad.x*4;
-    full_sz.y += pad.y*2;
-    auto r_ = area_acquire(full_sz);  
-    r_.shrink(pad);
-    auto r = r_;
-    r.set_size({sz.y,sz.y});
+    const float h = mtrs_widget_fr_h();
+    const auto pad = mtrs_widget_pad();
+
+    // Сторона внешнего квадрата (по вертикальной метрике фрейма)
+    const float outer_sz = std::max(0.0f, h - pad.y * 2.0f);
+
+    // Резервируем не квадрат: ширина учитывает горизонтальный pad.x, высота — pad.y
+    auto r = area_consume_space({outer_sz + pad.x * 2.0f, h});
+    r.shrink(pad); // Теперь r гарантированно квадратный: {outer_sz, outer_sz}
+
     canvas_color_round_wdg(r, get_color(ClInputBg));
-    if(try_consume_mouse_click(r, MouseKey::Left)){
+
+    if (try_consume_mouse_click(r, MouseKey::Left)) {
         val = !val;
         res = true;
     }
-    if(val){
-        r.shrink_checked(pad.mult(2));
+
+    if (val) {
+        const float inner_sz = std::min(outer_sz, mtrs_text_h() - scale(4)); // todo -> some text metrics
+        r.x += (outer_sz - inner_sz) * 0.5f;
+        r.y += (outer_sz - inner_sz) * 0.5f;
+        r.set_size({inner_sz, inner_sz});
         canvas_color_round_wdg(r, get_color(ClText));
     }
-    r = r_;
-    r.x += sz.y + pad.x*2;
-    canvas_text_draw_last(r.get_pos());
+
+    if (!s.empty()) {
+        same_line();
+        text_align_as_fr(s);
+    }
+
     return res;
 }
+
+
 
 }  // namespace flgui

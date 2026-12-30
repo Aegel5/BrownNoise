@@ -132,11 +132,14 @@ inline void canvas_texture(TextureHandle texture, VecF pos){
 inline void canvas_color_round_wdg(const RectF& rect, Color c) {
     canvas_color(rect, c, mtrs_widget_fr_corner_round());
 }
-inline void canvas_text_draw(VecF pos, std::string_view s) {
-    get_ctx()->_cur_vp->bk_text_draw(pos, s, get_color(ClText));
+inline VecF canvas_text_draw(VecF pos, std::string_view s, Color color) {
+    return get_ctx()->_cur_vp->bk_text_draw(pos, s, color);
 }
-inline void canvas_text_draw_last(VecF pos) {
-    get_ctx()->_cur_vp->bk_text_draw_last(pos, get_color(ClText));
+inline VecF canvas_text_draw(VecF pos, std::string_view s) {
+    return canvas_text_draw(pos, s, get_color(ClText));
+}
+inline VecF canvas_text_draw_last(VecF pos) {
+    return get_ctx()->_cur_vp->bk_text_draw_last(pos, get_color(ClText));
 }
 // inline VecF canvas_text_draw_and_measure(VecF pos, std::string_view s) {
 //     return get_ctx()->_cur_vp->bk_text_draw_and_measure(pos, s, get_color(ClText));

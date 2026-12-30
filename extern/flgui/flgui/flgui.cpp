@@ -27,26 +27,53 @@ static void move_to_end(auto& vec, std::size_t i) {
     std::rotate(vec.begin() + i, vec.begin() + i + 1, vec.end());
 }
 
-static void calculate_overlap(const std::vector<BaseWndPtr>& list) {
-    if (list.size() == 1) {  // one window optimization?
-        list[0]->_impl_rect_max_overlaped.clear();
+static void handle_focus_request(std::vector<BaseWndPtr>& list) {
+    auto* ctx = get_ctx();
+    if (!ctx->_focus_request) {
         return;
     }
 
+    // Сразу забираем указатель и очищаем запрос в контексте
+    auto* target = ctx->_focus_request;
+    ctx->_focus_request = nullptr;
+
+    // Если список пуст или окно уже самое верхнее (в конце), двигать ничего не нужно
+    if (list.empty() || list.back().get() == target) {
+        return;
+    }
+
+    // Ищем с конца: чаще всего фокус переключают между верхними окнами
+    for (auto i = std::ssize(list) - 2; i >= 0; --i) {
+        if (list[i].get() == target) {
+            move_to_end(list, i);
+            break;
+        }
+    }
+}
+
+
+static void calculate_overlap(const std::vector<BaseWndPtr>& list) {
     BoxF max_box{};
     float max_area = 0.0f;
 
     for (auto i = std::ssize(list) - 1; i >= 0; --i) {
         auto* cur = list[i].get();
+
+        // Пропускаем невидимые/свернутые окна: они никого не перекрывают и сами не рисуются
+        if (!cur->is_visible()) { // или ваша проверка видимости
+            continue;
+        }
+
         const auto cur_rect = cur->get_wnd_rect();
 
         cur->_impl_rect_max_overlaped = max_box;
 
         if (max2(max_area, cur_rect.w * cur_rect.h)) {
-            max_box = BoxF{cur_rect};
+            max_box = cur_rect.to_boxf();
         }
     }
 }
+
 
 void draw_all() {
     auto* ctx = get_ctx();
@@ -62,17 +89,12 @@ void draw_all() {
 
         auto& list = vp->win_list();
 
+        handle_focus_request(list); // do before caclulating overlap!
         calculate_overlap(list);
 
         int i = 0;
         while (i < std::ssize(list)) {
             auto* w = list[i].get();
-
-            if (w == ctx->_focus_request) {
-                ctx->_focus_request = 0;
-                move_to_end(list, i);
-                continue;  // Не увеличиваем i, так как на это место сдвинулся следующий элемент
-            }
 
             if (!w->closed)
                 w->draw_();

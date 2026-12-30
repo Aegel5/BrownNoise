@@ -21,6 +21,8 @@ void BaseWnd::draw_2() {
 
     auto rect = get_wnd_rect();
 
+    get_viewport()->bk_clear_scissor();  // clear scissor before fill color
+
     // FILL ALL RECT WITH COLOR
     if (is_full_screen) {
         canvas_clear(get_color(ClWindowBg));
@@ -33,7 +35,7 @@ void BaseWnd::draw_2() {
         rect.shrink(brd);
     }
 
-    area_push(rect, ScissorArea::exact);  // set global window scissor
+    area_push(rect, ScissorArea::exact);  // set global window area + scissor
 
     auto capt_rect = _draw_caption();
     if (brd > 0) {
@@ -47,8 +49,11 @@ void BaseWnd::draw_2() {
     process_move(capt_rect);
 
     if (is_close_request()) {
-        // this is last window draw
-        request_frame_delay_ms();  // todo - if this not the last event?
+        on_close();  // user can cancel closing
+        if (is_close_request()) {
+            // this is last window draw
+            request_frame_delay_ms();  // todo - if this not the last event?
+        }
     }
 }
 

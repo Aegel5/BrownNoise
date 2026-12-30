@@ -49,31 +49,182 @@ static std::size_t utf8_prev_codepoint_len(std::string_view s, std::size_t pos) 
     return 1;  // Дошли до начала строки без корректного стартового байта — сдвигаем на 1
 }
 
-static void cursor_hk(int& curs, std::string_view s) {
+static bool is_word_char(unsigned char c) {
+    // Любой UTF-8 байт не-ASCII (>= 0x80), буквы, цифры и '_' считаются частью слова
+    if (c >= 0x80)
+        return true;
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+static void find_word_bounds(std::string_view s, int pos, int& out_start, int& out_end) {
+    const int len = static_cast<int>(s.size());
+    if (len == 0) {
+        out_start = 0;
+        out_end = 0;
+        return;
+    }
+
+    // Если кликнули в самый конец строки, сдвигаемся на предыдущий символ
+    int idx = (pos >= len) ? (len - utf8_prev_codepoint_len(s, len)) : pos;
+    const bool target_is_word = is_word_char(static_cast<unsigned char>(s[idx]));
+
+    // Идём влево, пока тип символов совпадает (слово или группа пробелов/пунктуации)
+    int left = idx;
+    while (left > 0) {
+        const int prev_len = utf8_prev_codepoint_len(s, left);
+        const int prev_pos = left - prev_len;
+        if (is_word_char(static_cast<unsigned char>(s[prev_pos])) != target_is_word) {
+            break;
+        }
+        left = prev_pos;
+    }
+
+    // Идём вправо
+    int right = idx;
+    while (right < len) {
+        if (is_word_char(static_cast<unsigned char>(s[right])) != target_is_word) {
+            break;
+        }
+        right += utf8_next_codepoint_len(s, right);
+    }
+
+    out_start = left;
+    out_end = right;
+}
+
+static bool cursor_hk(int& curs, std::string_view s) {
+    bool moved = false;
+
     if (try_consume_hk(Key::HOME)) {
         curs = 0;
+        moved = true;
     }
 
     if (try_consume_hk(Key::END)) {
-        curs = s.size();
+        curs = static_cast<int>(s.size());
+        moved = true;
     }
 
     if (try_consume_hk(Key::RIGHT, true)) {
-        curs += utf8_next_codepoint_len(s, curs);
+        if (curs < static_cast<int>(s.size())) {
+            curs += utf8_next_codepoint_len(s, curs);
+        }
+        moved = true;
     }
 
     if (try_consume_hk(Key::LEFT, true)) {
-        curs -= utf8_prev_codepoint_len(s, curs);
+        if (curs > 0) {
+            curs -= utf8_prev_codepoint_len(s, curs);
+        }
+        moved = true;
+    }
+
+    return moved;
+}
+
+static void cursor_hk_select(int& curs, std::string_view s, int& sel_start, int& sel_end) {
+    const int prev_curs = curs;
+
+    if (try_consume_hk(Key::HOME | Key::SHIFT)) {
+        curs = 0;
+    }
+
+    if (try_consume_hk(Key::END | Key::SHIFT)) {
+        curs = static_cast<int>(s.size());
+    }
+
+    if (try_consume_hk(Key::RIGHT | Key::SHIFT, true)) {
+        if (curs < static_cast<int>(s.size())) {
+            curs += utf8_next_codepoint_len(s, curs);
+        }
+    }
+
+    if (try_consume_hk(Key::LEFT | Key::SHIFT, true)) {
+        if (curs > 0) {
+            curs -= utf8_prev_codepoint_len(s, curs);
+        }
+    }
+
+    if (curs != prev_curs) {
+        // Неподвижный край выделения: если выделения не было — это prev_curs,
+        // если курсор был на правом краю (sel_end) — якорь слева (sel_start), иначе справа (sel_end)
+        const int anchor = (sel_start == sel_end) ? prev_curs : (prev_curs == sel_end) ? sel_start : sel_end;
+
+        if (anchor < curs) {
+            sel_start = anchor;
+            sel_end = curs;
+        } else {
+            sel_start = curs;
+            sel_end = anchor;
+        }
     }
 }
 
-bool TextInput::draw(std::string& buf) {
-    clamp2(cursorPos, 0, (int)buf.size());  // can be size()!
+static int calc_byte_offset(const RectF& rect, std::string_view text, float mouse_x) {
+    const float x_delt = mouse_x - rect.x - mtrs_widget_fr_pad().x;
+    int pos = get_ctx()->_cur_vp->bk_text_nearest_byte_offset_to_x(text, x_delt);
+    clamp2(pos, 0, static_cast<int>(text.size()));
+    return pos;
+}
 
-    auto x = std::max(area_avail().w, mtrs_widget_fr_h() * 4);
+void TextInput::process_mouse(const RectF& rect, std::string_view ext_buf) {
 
-    RectF rect = area_acquire({x, mtrs_widget_fr_h()});
+    if (is_mouse_inside(rect)) {
+        get_ctx()->_mouse_cursor.request(MouseCursorType::Edit);
+    }
+
+    if (auto info = try_consume_mouse_click(rect, MouseKey::Left)) {  // frame rect with padding
+        focus();
+        cursor_pos = calc_byte_offset(rect, ext_buf, info->pos.x);
+
+        if (info->cnt_click == 2) {
+            find_word_bounds(ext_buf, cursor_pos, sel_start, sel_end);
+            cursor_pos = sel_end;
+            is_dragging = false;
+        } else {
+            reset_selection();
+            drag_anchor = cursor_pos;
+            is_dragging = true;
+        }
+    }
+
+    if (is_dragging) {
+        if (is_mouse_pressed(MouseKey::Left) && is_focused()) {
+            cursor_pos = calc_byte_offset(rect, ext_buf, last_mouse_pos().x);
+            if (drag_anchor < cursor_pos) {
+                sel_start = drag_anchor;
+                sel_end = cursor_pos;
+            } else {
+                sel_start = cursor_pos;
+                sel_end = drag_anchor;
+            }
+        } else {
+            is_dragging = false;
+        }
+    }
+}
+
+bool TextInput::draw(std::string& ext_buf) {
+    const int max_len = static_cast<int>(ext_buf.size());
+    clamp2(cursor_pos, 0, max_len);
+    clamp2(sel_start, 0, max_len);
+    clamp2(sel_end, 0, max_len);
+
+    auto x = std::max(area_avail_width(), mtrs_widget_fr_h() * 4);
+
+    RectF rect = area_consume_space({x, mtrs_widget_fr_h()});
     rect.shrink(mtrs_widget_pad());
+
+    auto delete_selection = [&]() -> bool {
+        if (!has_selected()) {
+            return false;
+        }
+        const auto [s_min, s_max] = std::minmax(sel_start, sel_end);
+        ext_buf.erase(s_min, s_max - s_min);
+        cursor_pos = s_min;
+        reset_selection();
+        return true;
+    };
 
     bool res = false;
     if (is_focused()) {
@@ -82,67 +233,91 @@ bool TextInput::draw(std::string& buf) {
 
         // PROCESS KEYS
 
+        if (try_consume_hk(Key::A | Key::CTRL)) {
+            sel_start = 0;
+            sel_end = static_cast<int>(ext_buf.size());
+            cursor_pos = sel_end;
+        }
+
         try_consume_text([&](std::string_view s) {
-            buf.insert(cursorPos, s);
-            cursorPos += s.size();
+            delete_selection();
+            ext_buf.insert(cursor_pos, s);
+            cursor_pos += static_cast<int>(s.size());
             res = true;
         });
 
         if (try_consume_hk(Key::V | Key::CTRL)) {
             auto s = get_backend()->bk_clipboard_get();
-            buf.insert(cursorPos, s);
-            cursorPos += s.size();
-            res = true;
+            if (!s.empty() || has_selected()) {
+                delete_selection();
+                ext_buf.insert(cursor_pos, s);
+                cursor_pos += static_cast<int>(s.size());
+                res = true;
+            }
         }
 
-        // if (try_consume_hk(Key::ESCAPE)) {
-        //     unfocus();
-        // }
+        if (try_consume_hk(Key::C | Key::CTRL)) {
+            if (has_selected()) {
+                const auto [s_min, s_max] = std::minmax(sel_start, sel_end);
+                auto selected_view = std::string_view(ext_buf).substr(s_min, s_max - s_min);
+                get_backend()->bk_clipboard_set(selected_view);
+            }
+        }
 
-        cursor_hk(cursorPos, buf);
+        if (cursor_hk(cursor_pos, ext_buf)) {
+            reset_selection();
+        }
+        cursor_hk_select(cursor_pos, ext_buf, sel_start, sel_end);
 
         if (try_consume_hk(Key::BACKSPACE, true)) {
-            if (cursorPos > 0) {
+            if (delete_selection()) {
                 res = true;
-                auto to_del = utf8_prev_codepoint_len(buf, +cursorPos);
-                buf.erase(cursorPos - to_del, to_del);
-                cursorPos -= to_del;
+            } else if (cursor_pos > 0) {
+                res = true;
+                auto to_del = utf8_prev_codepoint_len(ext_buf, cursor_pos);
+                ext_buf.erase(cursor_pos - to_del, to_del);
+                cursor_pos -= to_del;
             }
         }
-        if (try_consume_hk(Key::DELETE, true)) {
-            if (cursorPos < buf.size()) {
+
+        if (try_consume_hk(Key::DEL, true)) {
+            if (delete_selection()) {
                 res = true;
-                auto to_del = utf8_next_codepoint_len(buf, cursorPos);
-                buf.erase(cursorPos, to_del);
+            } else if (cursor_pos < static_cast<int>(ext_buf.size())) {
+                res = true;
+                auto to_del = utf8_next_codepoint_len(ext_buf, cursor_pos);
+                ext_buf.erase(cursor_pos, to_del);
             }
         }
     }
 
-    // -------------- MOUSE PROCESS
+    process_mouse(rect, ext_buf);
 
-    if (is_mouse_inside(rect)) {
-        // request change cursor
-        get_ctx()->_mouse_cursor.request(MouseCursorType::Edit);
-    }
-
-    if (auto info = try_consume_mouse_click(rect, MouseKey::Left)) {  // frame rect with padding
-        focus();
-        // try to found cursor position
-        auto x_delt = info->pos.x - rect.x;
-        x_delt -= mtrs_widget_fr_pad().x;  // get coord relative to exact text rect
-        cursorPos = get_ctx()->_cur_vp->bk_text_nearest_byte_offset_to_x(buf, x_delt);
-        clamp2(cursorPos, 0, (int)buf.size());
-    }
 
     // ---------- DRAW AT THE END OF PROCESS
+
     canvas_color_round_wdg(rect, get_color(ClInputBg));
     rect.shrink(mtrs_widget_fr_pad());
-    canvas_text_draw(rect.get_pos(), buf);
+
+    const std::string_view sv = ext_buf;
+
+    if (has_selected()) {
+        const auto [s_min, s_max] = std::minmax(sel_start, sel_end);
+        const float start_x = canvas_text_measure(sv.substr(0, s_min)).x;
+        const float end_x = canvas_text_measure(sv.substr(0, s_max)).x;
+
+        RectF sel_rect = rect;
+        sel_rect.x += start_x;
+        sel_rect.w = end_x - start_x;
+        canvas_color(sel_rect, get_color(ClTextSelection), scale(2));
+    }
+
+    canvas_text_draw(rect.get_pos(), ext_buf);
 
     if (is_focused()) {
         // DRAW CURSOR
         rect.w = scale(2);
-        auto pref = ((std::string_view)buf).substr(0, cursorPos);
+        auto pref = sv.substr(0, cursor_pos);
         auto cursor_x = canvas_text_measure(pref).x;
         rect.x += cursor_x;
         canvas_color(rect, get_color(ClWndCaption));
@@ -150,6 +325,76 @@ bool TextInput::draw(std::string& buf) {
 
     return res;
 }
+
+void TextInputMultiLine::draw_line(VecF pos, std::string_view cur_view, float x_area_end) {
+    if (pos.x >= x_area_end || cur_view.empty()) return;
+
+    if(comment_color.is_invisible() || string_color.is_invisible()){
+        canvas_text_draw(pos, cur_view);
+        return;
+    }
+
+    const auto c_symb = comment_symb.to_string_view(); // или std::string_view(comment_symb)
+    const Color base_color = get_color(ClText);
+
+    // Возвращает false, если после отрисовки чанка вышли за x_area_end
+    auto emit_chunk = [&](std::string_view chunk, Color col) -> bool {
+        if (chunk.empty()) return true;
+        if (pos.x >= x_area_end) return false;
+
+        pos.x += canvas_text_draw(pos, chunk, col).x;
+        return pos.x < x_area_end;
+    };
+
+    size_t i = 0;
+    size_t chunk_start = 0;
+
+    while (i < cur_view.size()) {
+        // 1. Линейный комментарий
+        if (!c_symb.empty() && cur_view.substr(i).starts_with(c_symb)) {
+            if (emit_chunk(cur_view.substr(chunk_start, i - chunk_start), base_color)) {
+                emit_chunk(cur_view.substr(i), comment_color);
+            }
+            return;
+        }
+
+        // 2. Строковый литерал ("..." или '...')
+        const char ch = cur_view[i];
+        if (ch == '"' || (single_quot_as_string && ch == '\'') || ch == '`') {
+            if (!emit_chunk(cur_view.substr(chunk_start, i - chunk_start), base_color)) {
+                return;
+            }
+
+            const char quote = ch;
+            const size_t str_start = i++;
+            while (i < cur_view.size()) {
+                if (cur_view[i] == '\\' && i + 1 < cur_view.size()) {
+                    i += 2;
+                    continue;
+                }
+                if (cur_view[i] == quote) {
+                    ++i;
+                    break;
+                }
+                ++i;
+            }
+
+            if (!emit_chunk(cur_view.substr(str_start, i - str_start), string_color)) {
+                return;
+            }
+
+            chunk_start = i;
+            continue;
+        }
+
+        ++i;
+    }
+
+    // Остаток обычного текста до конца строки
+    emit_chunk(cur_view.substr(chunk_start), base_color);
+}
+
+
 bool TextInputMultiLine::draw() {
     bool res = false;
     auto row_height = mtrs_widget_h();
@@ -177,7 +422,7 @@ bool TextInputMultiLine::draw() {
 
     // ---------- DRAW AT THE END OF PROCESS
     auto area = scroller.get_virtual_area();
-    area_acquire(area.get_size());  // acqure full area for scissors;
+    area_consume_space(area.get_size());  // acqure full area for scissors;
     auto start_pos = area.get_pos();
 
     if (stretch_height)
@@ -185,12 +430,15 @@ bool TextInputMultiLine::draw() {
 
     canvas_color_round_wdg(area, get_color(ClInputBg));  // write background once
 
+    auto x_end = area.x_end();
+
     for (int row = start; row < end; row++) {
         auto cur_view = lines[row].get();
         auto pos = start_pos;
         pos.y += row * row_height;
         pos += mtrs_widget_pad();
-        canvas_text_draw(pos, cur_view);
+
+        draw_line(pos, cur_view, x_end);
 
         if (is_focus && row == scroller.get_selected()) {
             // DRAW CURSOR

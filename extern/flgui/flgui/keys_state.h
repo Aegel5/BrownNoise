@@ -113,7 +113,9 @@ class MouseState {
             if(!st.is_double && !allow_single)
                 return {};
             if (rect.is_contains(st.pos)) {
-                return MouseConsumeResult {st.pos, st.is_double ? 2 : 1};
+                auto res = MouseConsumeResult {st.pos, st.is_double ? 2 : 1};
+                st.exists = false; // consume
+                return res;
             }
         }
         return {};
